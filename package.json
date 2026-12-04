@@ -226,11 +226,11 @@
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
-    "@posthog/core": "1.69.2",
-    "@posthog/types": "1.427.1",
-    "jose": "^6.2.18",
-    "posthog-node": "6.0.6",
-    "ws": "^8.23.0",
+    "@posthog/core": "1.69.7",
+    "@posthog/types": "1.428.0",
+    "jose": "^6.2.19",
+    "posthog-node": "6.2.2",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -239,7 +239,7 @@
     "@adobe/premierepro": "26.3.0",
     "@adobe/premierepro-beta": "npm:@adobe/premierepro@26.5.0-beta.73",
     "@modelcontextprotocol/client": "^2.4.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "@typescript-eslint/parser": "^8.73.0",
     "@vitest/coverage-v8": "^4.1.12",
