@@ -39,12 +39,12 @@ A published release is the update signal for local copies. A deployment of the
 hosted MCP endpoint changes only that operator-managed service; it does not
 update a user's local npm server, CEP connector, or Claude extension.
 
-For a global npm installation, users can run `premiere-pro-mcp --check-update`
+For a global npm installation, users can run `scale-one-lab-mcp --check-update`
 to see the current npm `latest` version. After fully quitting Premiere,
-`premiere-pro-mcp --update` installs that published package and refreshes the
+`scale-one-lab-mcp --update` installs that published package and refreshes the
 per-user CEP connector. It does not alter MCP client configuration or project
 files. On Windows, a global npm installation can instead select **Update after
-quit** in the MCP for Adobe Premiere Pro panel. The panel shows the global server and connector
+quit** in the Scale One Lab MCP panel. The panel shows the global server and connector
 versions, requires confirmation, and launches a detached per-user helper. That
 helper waits for Premiere to close without forcing it, invokes the same
 published npm installation and connector-refresh path, and records only a
@@ -65,7 +65,7 @@ connector and deliberately leaves Adobe's shared `PlayerDebugMode` setting
 unchanged, because another CEP extension may rely on it:
 
 ```bash
-premiere-pro-mcp --uninstall-cep
+scale-one-lab-mcp --uninstall-cep
 ```
 
 For a Windows release installer, `PremiereConnectorInstaller.exe --uninstall

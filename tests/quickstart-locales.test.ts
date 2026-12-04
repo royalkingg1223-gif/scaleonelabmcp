@@ -16,7 +16,7 @@ describe("quick-start localization foundation", () => {
 
   it("links the README proof path without calling an illustration a live screenshot", () => {
     const readme = readFileSync(join(root, "README.md"), "utf8");
-    expect(readme).toContain("premiere-pro-mcp-demo-poster.png");
+    expect(readme).toContain("scale-one-lab-mcp-workflow.svg");
     expect(readme).toContain("not a Premiere panel screenshot or licensed-host proof");
     expect(readme).toContain("docs/quickstart/README.md");
   });

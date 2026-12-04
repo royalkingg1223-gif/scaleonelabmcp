@@ -1,10 +1,10 @@
-# Adobe Premiere Pro MCP
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > 이 문서는 현지화된 시작 안내서입니다. 버전, 도구 수, 호환성, 현재 제한에 대한 공식 기준은 영어 [README.md](README.md)입니다.
 
-Claude, Cursor, Codex 등 MCP 호환 클라이언트에서 Adobe Premiere Pro의 검토 가능한 워크플로를 실행하기 위한 독립형 로컬 MCP 서버입니다. 무료 MIT 라이선스로 제공되며 npm에는 [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp)라는 이름으로만 게시됩니다.
+Claude, Cursor, Codex 등 MCP 호환 클라이언트에서 Adobe Premiere Pro의 검토 가능한 워크플로를 실행하기 위한 독립형 로컬 MCP 서버입니다. 무료 MIT 라이선스로 제공되며 npm에는 [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp)라는 이름으로만 게시됩니다.
 
 이 프로젝트는 Adobe Inc.와 제휴하거나 Adobe의 승인을 받은 프로젝트가 아닙니다.
 
@@ -23,8 +23,8 @@ Claude, Cursor, Codex 등 MCP 호환 클라이언트에서 Adobe Premiere Pro의
 요구 사항: Node.js 20.19 이상, Premiere Pro 2020–2026, MCP 호환 클라이언트.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Premiere Pro를 다시 시작하고 클라이언트를 다음과 같이 설정합니다.
@@ -32,8 +32,8 @@ Premiere Pro를 다시 시작하고 클라이언트를 다음과 같이 설정�
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Premiere Pro를 다시 시작하고 클라이언트를 다음과 같이 설정�
 
 ## 자세히 알아보기
 
-[설치 안내](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [공개 도구](https://premiere-pro-mcp.com/tools/) · [문제 해결](https://premiere-pro-mcp.com/docs/troubleshooting/) · [릴리스 정보](https://premiere-pro-mcp.com/facts/) · [보안](SECURITY.md) · [기여](CONTRIBUTING.md)
+[설치 안내](README.md) · [공개 도구](docs/supported-actions.md) · [문제 해결](README.md#troubleshooting) · [릴리스 정보](docs/release-facts.md) · [보안](SECURITY.md) · [기여](CONTRIBUTING.md)
 
 ## 라이선스
 

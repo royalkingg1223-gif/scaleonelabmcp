@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the MCP for Adobe Premiere Pro CEP plugin
+# Install the Scale One Lab MCP CEP plugin
 # This script creates a symlink from the CEP extensions directory to this project's cep-plugin folder.
 
 set -e
@@ -19,12 +19,12 @@ if [ "$HOST" = "AfterEffects" ]; then
   PLUGIN_SRC="$PROJECT_DIR/after-effects-cep-plugin"
   PLUGIN_NAME="MCPAfterEffectsBridgeCEP"
   HOST_LABEL="After Effects"
-  HOST_MENU="MCP for Adobe After Effects"
+  HOST_MENU="Scale One Lab MCP for After Effects"
 else
   PLUGIN_SRC="$PROJECT_DIR/cep-plugin"
   PLUGIN_NAME="MCPBridgeCEP"
   HOST_LABEL="Premiere Pro"
-  HOST_MENU="MCP for Adobe Premiere Pro"
+  HOST_MENU="Scale One Lab MCP"
 fi
 
 # Detect OS

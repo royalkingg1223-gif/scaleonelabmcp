@@ -1,10 +1,10 @@
-# MCP untuk Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > Ini adalah panduan awal yang dilokalkan. [README.md](README.md) berbahasa Inggris tetap menjadi sumber kanonis untuk versi, jumlah alat, kompatibilitas, dan batasan terkini.
 
-Server MCP lokal dan independen untuk alur kerja Adobe Premiere Pro yang dapat ditinjau dengan Claude, Cursor, Codex, dan klien lain yang kompatibel dengan MCP. Proyek ini gratis, berlisensi MIT, dan diterbitkan di npm hanya sebagai [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp).
+Server MCP lokal dan independen untuk alur kerja Adobe Premiere Pro yang dapat ditinjau dengan Claude, Cursor, Codex, dan klien lain yang kompatibel dengan MCP. Proyek ini gratis, berlisensi MIT, dan diterbitkan di npm hanya sebagai [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp).
 
 Proyek ini tidak berafiliasi dengan atau didukung oleh Adobe Inc.
 
@@ -23,8 +23,8 @@ Alat yang tercantum tidak membuktikan dukungan pada versi Premiere tertentu. Pen
 Persyaratan: Node.js 20.19 atau yang lebih baru, Premiere Pro 2020–2026, dan klien MCP yang kompatibel.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Mulai ulang Premiere Pro dan atur klien untuk menjalankan:
@@ -32,8 +32,8 @@ Mulai ulang Premiere Pro dan atur klien untuk menjalankan:
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Skrip tidak aman dinonaktifkan secara default. Telemetri bersifat pilihan dan ti
 
 ## Informasi lanjutan
 
-[Panduan penyiapan](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [Alat yang diterbitkan](https://premiere-pro-mcp.com/tools/) · [Pemecahan masalah](https://premiere-pro-mcp.com/docs/troubleshooting/) · [Fakta rilis](https://premiere-pro-mcp.com/facts/) · [Keamanan](SECURITY.md) · [Berkontribusi](CONTRIBUTING.md)
+[Panduan penyiapan](README.md) · [Alat yang diterbitkan](docs/supported-actions.md) · [Pemecahan masalah](README.md#troubleshooting) · [Fakta rilis](docs/release-facts.md) · [Keamanan](SECURITY.md) · [Berkontribusi](CONTRIBUTING.md)
 
 ## Lisensi
 

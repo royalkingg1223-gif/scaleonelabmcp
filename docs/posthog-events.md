@@ -1,10 +1,9 @@
 # PostHog critical-path setup audit
 
-> **Website moved (2026-09-29):** browser analytics, the homepage experiment, and
-> `/api/landing-events` now live in
-> [leancoderkavy/premiere-pro-mcp-site](https://github.com/leancoderkavy/premiere-pro-mcp-site).
-> `landing/…` and `src/homepage-experiment.ts` paths below describe that code before the
-> move. This repository keeps only MCP server telemetry (`src/telemetry.ts`).
+> **Scope:** browser analytics and landing-page experiments are not part of this
+> checkout. This repository keeps only MCP server telemetry (`src/telemetry.ts`);
+> historical `landing/…` and `src/homepage-experiment.ts` references below describe
+> code that is out of scope here.
 
 Source audit: 2026-09-22. Draft review only; no deployment, project configuration
 changes, purchases, or live Premiere validation. Tests use mocks/local fixtures,

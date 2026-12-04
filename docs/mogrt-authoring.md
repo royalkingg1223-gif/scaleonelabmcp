@@ -84,10 +84,10 @@ Install the dedicated connector—not the Premiere connector—and fully restart
 After Effects:
 
 ```bash
-premiere-pro-mcp --install-after-effects-cep
+scale-one-lab-mcp --install-after-effects-cep
 ```
 
-Open **Window > Extensions > MCP for Adobe After Effects**, then start the
+Open **Window > Extensions > Scale One Lab MCP for After Effects**, then start the
 connector. It uses `AFTER_EFFECTS_MCP_TEMP_DIR`, defaulting to the OS temporary
 directory plus `after-effects-mcp-bridge`. That is intentionally distinct from
 `PREMIERE_TEMP_DIR`, so simultaneous Premiere and After Effects instances cannot

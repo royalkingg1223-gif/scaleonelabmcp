@@ -1,10 +1,10 @@
-# MCP für Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > Dies ist eine lokalisierte Einstiegshilfe. Die englische [README.md](README.md) ist die maßgebliche Quelle für Versionen, Werkzeugzahlen, Kompatibilität und aktuelle Einschränkungen.
 
-Lokaler, unabhängiger MCP-Server für überprüfbare Arbeitsabläufe in Adobe Premiere Pro mit Claude, Cursor, Codex und anderen MCP-kompatiblen Clients. Das Projekt ist kostenlos, MIT-lizenziert und wird auf npm ausschließlich als [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp) veröffentlicht.
+Lokaler, unabhängiger MCP-Server für überprüfbare Arbeitsabläufe in Adobe Premiere Pro mit Claude, Cursor, Codex und anderen MCP-kompatiblen Clients. Das Projekt ist kostenlos, MIT-lizenziert und wird auf npm ausschließlich als [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp) veröffentlicht.
 
 Dieses Projekt ist weder mit Adobe Inc. verbunden noch von Adobe unterstützt.
 
@@ -23,8 +23,8 @@ Ein aufgeführtes Werkzeug beweist nicht, dass eine bestimmte Premiere-Version e
 Voraussetzungen: Node.js 20.19 oder neuer, Premiere Pro 2020–2026 und ein kompatibler MCP-Client.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Premiere Pro neu starten und den Client so konfigurieren:
@@ -32,8 +32,8 @@ Premiere Pro neu starten und den Client so konfigurieren:
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Unsichere Skripte sind standardmäßig deaktiviert. Telemetrie ist optional und 
 
 ## Weitere Informationen
 
-[Installationsanleitung](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [Veröffentlichte Werkzeuge](https://premiere-pro-mcp.com/tools/) · [Fehlerbehebung](https://premiere-pro-mcp.com/docs/troubleshooting/) · [Versionsdaten](https://premiere-pro-mcp.com/facts/) · [Sicherheit](SECURITY.md) · [Mitwirken](CONTRIBUTING.md)
+[Installationsanleitung](README.md) · [Veröffentlichte Werkzeuge](docs/supported-actions.md) · [Fehlerbehebung](README.md#troubleshooting) · [Versionsdaten](docs/release-facts.md) · [Sicherheit](SECURITY.md) · [Mitwirken](CONTRIBUTING.md)
 
 ## Lizenz
 

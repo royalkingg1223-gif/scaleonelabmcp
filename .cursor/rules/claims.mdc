@@ -14,7 +14,7 @@ alwaysApply: false
 `docs/claims-registry.json` governs public claims. Keep qualifications next to the number.
 
 - Source catalog: `docs/supported-actions.md` (may include unreleased work).
-- Published package: npm tarball facts, synced automatically by the website repository `leancoderkavy/premiere-pro-mcp-site`. The README `### Latest release:` heading anchors this repo's client pins.
+- Published package: npm tarball facts. The README `### Latest release:` heading anchors this repo's client pins.
 - A connected-tool count is not a promise that a host supports a given operation.
 - Automated tests ≠ licensed-host verification. Say `committed_unverified` when readback is missing.
 - Do not invent Marketplace status, testimonials, rankings, revenue, or host results.

@@ -1,7 +1,7 @@
 {
-  "name": "premiere-pro-mcp",
+  "name": "scale-one-lab-mcp",
   "interface": {
-    "displayName": "Premiere Pro MCP"
+    "displayName": "Scale One Lab MCP"
   },
   "plugins": [
     {

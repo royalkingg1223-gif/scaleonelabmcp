@@ -1,6 +1,6 @@
 # GPT-6 Astra workflows
 
-Premiere Pro MCP gives Astra access to Premiere through structured tools, local
+Scale One Lab MCP gives Astra access to Premiere through structured tools, local
 evidence, and reviewed edit workflows. Model selection belongs to the client:
 start Codex with `codex --model gpt-6-astra` after installing the
 [Codex plugin and connector](../README.md#codex-plugin). Model access depends on

@@ -54,11 +54,11 @@ let repositoryRoot;
 try {
   repositoryRoot = run("git", ["rev-parse", "--show-toplevel"]);
 } catch {
-  fail("this command must run from a Git clone of premiere-pro-mcp.");
+  fail("this command must run from a Git clone of scale-one-lab-mcp.");
 }
 
 if (resolve(repositoryRoot) !== root) {
-  fail("run this command from the premiere-pro-mcp repository root.");
+  fail("run this command from the scale-one-lab-mcp repository root.");
 }
 
 const workingTreeDirty = Boolean(run("git", ["status", "--porcelain"]));

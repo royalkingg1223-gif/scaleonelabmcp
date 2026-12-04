@@ -365,7 +365,7 @@ describe("compact schema profile", () => {
   });
 
   it("refuses an unknown profile at construction", () => {
-    expect(() => createServer({}, { schemaProfile: "tiny" })).toThrow(/Unknown Premiere MCP schema profile/);
+    expect(() => createServer({}, { schemaProfile: "tiny" })).toThrow(/Unknown Scale One Lab MCP schema profile/);
   });
 });
 

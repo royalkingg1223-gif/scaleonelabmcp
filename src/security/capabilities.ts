@@ -27,7 +27,7 @@ export function resolveCapabilities(
     const name = raw.trim().toLowerCase();
     if (!name) continue;
     if (!KNOWN.has(name)) {
-      throw new Error(`Unknown Premiere MCP capability: ${name}`);
+      throw new Error(`Unknown Scale One Lab MCP capability: ${name}`);
     }
     capabilities.add(name as Capability);
   }

@@ -31,7 +31,7 @@ const debugEnabled = /^(1|true|yes|on|debug)$/i.test(
 
 function debugLog(message: string): void {
   if (debugEnabled) {
-    console.error(`[premiere-pro-mcp] ${message}`);
+    console.error(`[scale-one-lab-mcp] ${message}`);
   }
 }
 
@@ -82,7 +82,7 @@ function isGlobalNpmInstallation(globalRoot: string | undefined): boolean {
 async function checkForPackageUpdate(): Promise<{ currentVersion: string; latestVersion: string; updateAvailable: boolean }> {
   const pkg = await import("../package.json", { with: { type: "json" } });
   const currentVersion = String(pkg.default.version ?? "unknown");
-  const latestVersion = await fetchLatestNpmVersion(String(pkg.default.name ?? "premiere-pro-mcp"));
+  const latestVersion = await fetchLatestNpmVersion(String(pkg.default.name ?? "@scaleonelab/scale-one-lab-mcp"));
   return {
     currentVersion,
     latestVersion,
@@ -101,13 +101,13 @@ async function runPackageUpdate(apply: boolean): Promise<void> {
   }
 
   if (!update.updateAvailable) {
-    console.log(`premiere-pro-mcp ${update.currentVersion} is current (npm latest: ${update.latestVersion}).`);
-    if (apply) console.log("To repair the Premiere connector, fully quit Premiere and run premiere-pro-mcp --install-cep.");
+    console.log(`scale-one-lab-mcp ${update.currentVersion} is current (npm latest: ${update.latestVersion}).`);
+    if (apply) console.log("To repair the Premiere connector, fully quit Premiere and run scale-one-lab-mcp --install-cep.");
     return;
   }
 
   if (!apply) {
-    console.log(`Update available: ${update.currentVersion} → ${update.latestVersion}. Run premiere-pro-mcp --update after fully quitting Premiere.`);
+    console.log(`Update available: ${update.currentVersion} → ${update.latestVersion}. Run scale-one-lab-mcp --update after fully quitting Premiere.`);
     return;
   }
 
@@ -118,9 +118,9 @@ async function runPackageUpdate(apply: boolean): Promise<void> {
   }
 
   const npm = npmInvocation();
-  console.log(`Updating premiere-pro-mcp ${update.currentVersion} → ${update.latestVersion} and refreshing the Premiere connector...`);
+  console.log(`Updating scale-one-lab-mcp ${update.currentVersion} → ${update.latestVersion} and refreshing the Premiere connector...`);
   try {
-    execFileSync(npm.command, [...npm.prefix, "install", "--global", "premiere-pro-mcp@latest"], {
+    execFileSync(npm.command, [...npm.prefix, "install", "--global", "@scaleonelab/scale-one-lab-mcp@latest"], {
       stdio: "inherit",
       windowsHide: true,
     });
@@ -152,27 +152,27 @@ try {
 
 if (args.includes("--help") || args.includes("-h")) {
   console.log(`
-premiere-pro-mcp — MCP server for Adobe Premiere Pro (451 default-profile tools)
+scale-one-lab-mcp — Scale One Lab MCP server for Adobe Premiere Pro (451 default-profile tools)
 
 Usage:
-  premiere-pro-mcp              Start the MCP server (stdio transport)
-  premiere-pro-mcp --install-cep   Install the CEP plugin into Premiere Pro
-  premiere-pro-mcp --uninstall-cep Remove this CEP plugin from Premiere Pro
-  premiere-pro-mcp --diagnose-cep  Check the CEP install, debug keys, and Premiere signature logs
-  premiere-pro-mcp --install-after-effects-cep   Install the dedicated CEP plugin into After Effects
-  premiere-pro-mcp --uninstall-after-effects-cep Remove this CEP plugin from After Effects
-  premiere-pro-mcp --diagnose-after-effects-cep  Check the After Effects CEP install and debug keys
-  premiere-pro-mcp --doctor        Check local install/configuration without reading a project
-  premiere-pro-mcp --doctor --json Print the same local check as machine-readable JSON
-  premiere-pro-mcp --doctor --plan-fixes Show a no-write, privacy-safe local repair plan
-  premiere-pro-mcp --doctor --apply-fixes Apply only safe planned local fixes; requires explicit Premiere-closed confirmation where needed
-  premiere-pro-mcp --doctor --apply-fixes --confirm-premiere-closed Confirm Premiere is fully closed before a connector repair
-  premiere-pro-mcp --support-bundle  Print a privacy-safe, machine-readable support bundle
-  premiere-pro-mcp --print-client-config <claude|cursor|vscode|codex> [--fast] Print configuration for this installed copy; --fast selects essential tools; writes no files
-  premiere-pro-mcp --check-update    Check npm for a newer released local server
-  premiere-pro-mcp --update          Update an npm global install and refresh the CEP connector
-  premiere-pro-mcp --help          Show this help message
-  premiere-pro-mcp --version       Show version
+  scale-one-lab-mcp              Start the MCP server (stdio transport)
+  scale-one-lab-mcp --install-cep   Install the CEP plugin into Premiere Pro
+  scale-one-lab-mcp --uninstall-cep Remove this CEP plugin from Premiere Pro
+  scale-one-lab-mcp --diagnose-cep  Check the CEP install, debug keys, and Premiere signature logs
+  scale-one-lab-mcp --install-after-effects-cep   Install the dedicated CEP plugin into After Effects
+  scale-one-lab-mcp --uninstall-after-effects-cep Remove this CEP plugin from After Effects
+  scale-one-lab-mcp --diagnose-after-effects-cep  Check the After Effects CEP install and debug keys
+  scale-one-lab-mcp --doctor        Check local install/configuration without reading a project
+  scale-one-lab-mcp --doctor --json Print the same local check as machine-readable JSON
+  scale-one-lab-mcp --doctor --plan-fixes Show a no-write, privacy-safe local repair plan
+  scale-one-lab-mcp --doctor --apply-fixes Apply only safe planned local fixes; requires explicit Premiere-closed confirmation where needed
+  scale-one-lab-mcp --doctor --apply-fixes --confirm-premiere-closed Confirm Premiere is fully closed before a connector repair
+  scale-one-lab-mcp --support-bundle  Print a privacy-safe, machine-readable support bundle
+  scale-one-lab-mcp --print-client-config <claude|cursor|vscode|codex> [--fast] Print configuration for this installed copy; --fast selects essential tools; writes no files
+  scale-one-lab-mcp --check-update    Check npm for a newer released local server
+  scale-one-lab-mcp --update          Update an npm global install and refresh the CEP connector
+  scale-one-lab-mcp --help          Show this help message
+  scale-one-lab-mcp --version       Show version
 
 Environment variables:
   PREMIERE_TEMP_DIR     Shared temp directory (default: OS temp + /premiere-mcp-bridge)
@@ -188,7 +188,7 @@ Environment variables:
   PREMIERE_BRIDGE_MODE  auto (default: connected UXP, otherwise CEP) or cep (force CEP)
   AFTER_EFFECTS_MCP_TEMP_DIR  Shared AE bridge directory (default: OS temp + /after-effects-mcp-bridge)
 
-More info: https://github.com/leancoderkavy/premiere-pro-mcp
+More info: https://github.com/royalkingg1223-gif/scale-one-lab-mcp
 `);
   process.exit(0);
 }
@@ -233,7 +233,7 @@ if (args.includes("--doctor") || args.includes("--support-bundle")) {
     process.exit(1);
   }
   const pkg = await import("../package.json", { with: { type: "json" } }).catch(
-    () => ({ default: { name: "premiere-pro-mcp", version: "unknown", homepage: "https://premiere-pro-mcp.com/" } }),
+    () => ({ default: { name: "@scaleonelab/scale-one-lab-mcp", version: "unknown", homepage: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp" } }),
   );
   if (args.includes("--support-bundle")) {
     // A support bundle is JSON by default so it can be attached to an issue or
@@ -356,7 +356,7 @@ async function main() {
     cleanupTempDir(bridgeOptions);
   } catch (error) {
     console.error(
-      "[premiere-pro-mcp] Bridge directory check failed; refusing to start:",
+      "[scale-one-lab-mcp] Bridge directory check failed; refusing to start:",
       error instanceof Error ? error.message : String(error),
     );
     process.exit(1);
@@ -383,9 +383,9 @@ async function main() {
         debugLog(`UXP bridge listening on ws://${address.host}:${address.port}${address.path}`);
       },
       onBusy: () => console.error(
-        "[premiere-pro-mcp] UXP loopback port is busy; the first UXP tool call in this process asks the other server to hand the panel over. The bind is also retried until the port frees up.",
+        "[scale-one-lab-mcp] UXP loopback port is busy; the first UXP tool call in this process asks the other server to hand the panel over. The bind is also retried until the port frees up.",
       ),
-      onError: (error) => console.error("[premiere-pro-mcp] UXP bridge failed to start:", telemetryErrorType(error)),
+      onError: (error) => console.error("[scale-one-lab-mcp] UXP bridge failed to start:", telemetryErrorType(error)),
     });
   }
 
@@ -395,7 +395,7 @@ async function main() {
   try {
     resolveToolSelection(bridgeOptions, { uxpBridge });
   } catch (error) {
-    console.error(`[premiere-pro-mcp] ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[scale-one-lab-mcp] ${error instanceof Error ? error.message : String(error)}`);
     if (uxpBridge) await uxpBridge.stop();
     process.exit(1);
   }
@@ -416,7 +416,7 @@ async function main() {
     : serveStdio(
       () => createServer(bridgeOptions, { uxpBridge, telemetry, bridgeMode }),
       {
-        onerror: (error) => console.error("[premiere-pro-mcp] MCP stdio error:", telemetryErrorType(error)),
+        onerror: (error) => console.error("[scale-one-lab-mcp] MCP stdio error:", telemetryErrorType(error)),
       },
     );
   if (protocolMode === "auto") debugLog("Server connected and ready");
@@ -440,7 +440,7 @@ main().catch((err) => {
     "PREMIERE_MCP_PROTOCOL_MODE must be either auto or legacy.",
     "PREMIERE_BRIDGE_MODE must be either auto or cep.",
   ].includes(err.message) ? err.message : telemetryErrorType(err);
-  console.error("[premiere-pro-mcp] Fatal error:", summary);
+  console.error("[scale-one-lab-mcp] Fatal error:", summary);
   process.exit(1);
 });
 

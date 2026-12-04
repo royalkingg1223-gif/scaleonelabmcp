@@ -2,7 +2,7 @@
 
 **Status:** current product decision (2026-09-04)
 
-The local stdio server is the primary Premiere Pro MCP product. It runs beside
+The local stdio server is the primary Scale One Lab MCP product. It runs beside
 the editor's MCP client and Premiere installation, allowing the local bridge to
 inspect a project, preview bounded changes, execute approved operations, and
 return receipts.

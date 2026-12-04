@@ -38,7 +38,7 @@ describe("user update paths", () => {
     expect(packageJson.scripts["check-update:source"]).toBe("node scripts/update-source.mjs --check");
     expect(cli).toContain("--check-update");
     expect(cli).toContain("--update");
-    expect(cli).toContain('"install", "--global", "premiere-pro-mcp@latest"');
+    expect(cli).toContain('"install", "--global", "@scaleonelab/scale-one-lab-mcp@latest"');
     expect(cli).toContain("--install-cep");
     expect(sourceUpdater).toContain('const workingTreeDirty = Boolean(run("git", ["status", "--porcelain"]))');
     expect(sourceUpdater).toContain('runInherited("git", ["merge", "--ff-only", "@{upstream}"])');

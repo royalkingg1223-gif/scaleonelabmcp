@@ -1,22 +1,22 @@
 {
   "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
   "manifest_version": "0.4",
-  "name": "premiere-pro-mcp",
-  "display_name": "MCP for Adobe Premiere Pro",
+  "name": "scale-one-lab-mcp",
+  "display_name": "Scale One Lab MCP",
   "version": "1.32.0",
   "description": "Control a local Adobe Premiere Pro project through MCP.",
   "long_description": "Inspect projects, assemble and modify timelines, manage media, effects, audio and captions, and export deliverables through a local bridge to Adobe Premiere Pro.",
   "author": {
-    "name": "MCP for Adobe Premiere Pro contributors",
-    "url": "https://github.com/leancoderkavy/premiere-pro-mcp"
+    "name": "Scale One Lab",
+    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/leancoderkavy/premiere-pro-mcp.git"
+    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git"
   },
-  "homepage": "https://premiere-pro-mcp.com/",
-  "documentation": "https://premiere-pro-mcp.com/docs/",
-  "support": "https://github.com/leancoderkavy/premiere-pro-mcp/issues",
+  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+  "documentation": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/tree/main/docs",
+  "support": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues",
   "server": {
     "type": "node",
     "entry_point": "server/dist/index.js",
@@ -33,7 +33,7 @@
     "premiere_uxp_token": {
       "type": "string",
       "title": "Premiere UXP Token",
-      "description": "Optional. Only needed for the UXP plugin (Premiere: Window → UXP Plugins → MCP for Adobe Premiere Pro → Bridge token). Generate any 16+ character secret yourself and enter the same value here. The CEP Connector panel does not show or need a token. Leave blank to use CEP only.",
+      "description": "Optional. Only needed for the UXP plugin (Premiere: Window → UXP Plugins → Scale One Lab MCP → Bridge token). Generate any 16+ character secret yourself and enter the same value here. The CEP Connector panel does not show or need a token. Leave blank to use CEP only.",
       "sensitive": true,
       "required": false
     },
@@ -46,7 +46,7 @@
   },
   "tools_generated": true,
   "prompts_generated": true,
-  "keywords": ["premiere-pro", "video-editing", "timeline", "captions", "export"],
+  "keywords": ["scale-one-lab", "premiere-pro", "video-editing", "timeline", "captions", "export"],
   "license": "MIT",
   "compatibility": {
     "platforms": ["darwin", "win32"],

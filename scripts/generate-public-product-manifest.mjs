@@ -16,7 +16,7 @@ export async function buildPublicProductManifest() {
   ]);
 
   return {
-    schemaVersion: "premiere-pro-mcp.public-product.v1",
+    schemaVersion: "scale-one-lab-mcp.public-product.v1",
     generatedFrom: {
       evidenceScope: "source_checkout_not_published_package",
       releaseMetadata: "release-metadata.json",
@@ -24,11 +24,11 @@ export async function buildPublicProductManifest() {
       registryMetadata: "registry/server.json",
     },
     product: {
-      name: "MCP for Adobe Premiere Pro",
+      name: "Scale One Lab MCP",
       mcpName: packageJson.mcpName,
       npmPackage: packageJson.name,
       version: release.version,
-      repository: "https://github.com/leancoderkavy/premiere-pro-mcp",
+      repository: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
       homepage: packageJson.homepage,
       license: packageJson.license,
       localFirst: true,

@@ -3,7 +3,7 @@ import path from "node:path";
 export const CLIENT_CONFIG_TARGETS = ["claude", "cursor", "vscode", "codex"] as const;
 export type ClientConfigTarget = typeof CLIENT_CONFIG_TARGETS[number];
 
-const usage = "Usage: premiere-pro-mcp --print-client-config <claude|cursor|vscode|codex> [--fast]. Use this action alone.";
+const usage = "Usage: scale-one-lab-mcp --print-client-config <claude|cursor|vscode|codex> [--fast]. Use this action alone.";
 
 /** Resolve this action before any installer, update, or server startup branch. */
 export function parseClientConfigAction(args: string[]): ClientConfigTarget | undefined {
@@ -41,11 +41,11 @@ export function renderClientConfig(
   };
   const entry = { command: nodeExecutable, args: [serverEntrypoint], ...(fast ? { env } : {}) };
   if (target === "codex") {
-    return `[mcp_servers.premiere-pro-leancoderkavy]\ncommand = ${JSON.stringify(entry.command)}\nargs = ${JSON.stringify(entry.args)}\n`
-      + (fast ? `\n[mcp_servers.premiere-pro-leancoderkavy.env]\n${Object.entries(env).map(([key, value]) => `${key} = ${JSON.stringify(value)}`).join("\n")}\n` : "");
+    return `[mcp_servers.scale-one-lab-mcp]\ncommand = ${JSON.stringify(entry.command)}\nargs = ${JSON.stringify(entry.args)}\n`
+      + (fast ? `\n[mcp_servers.scale-one-lab-mcp.env]\n${Object.entries(env).map(([key, value]) => `${key} = ${JSON.stringify(value)}`).join("\n")}\n` : "");
   }
   const config = target === "vscode"
-    ? { servers: { "premiere-pro-leancoderkavy": { type: "stdio", ...entry } } }
-    : { mcpServers: { "premiere-pro-leancoderkavy": entry } };
+    ? { servers: { "scale-one-lab-mcp": { type: "stdio", ...entry } } }
+    : { mcpServers: { "scale-one-lab-mcp": entry } };
   return `${JSON.stringify(config, null, 2)}\n`;
 }

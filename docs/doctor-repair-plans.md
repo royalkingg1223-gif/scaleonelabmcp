@@ -2,7 +2,7 @@
 
 ## Status
 
-`premiere-pro-mcp --doctor` reports local installation/configuration facts only.
+`scale-one-lab-mcp --doctor` reports local installation/configuration facts only.
 It does not inspect a project, send an MCP request, open Premiere, read a
 token, or prove that a host connection works.
 
@@ -15,7 +15,7 @@ and tool arguments/results.
 ## Preview first
 
 ```powershell
-premiere-pro-mcp --doctor --plan-fixes
+scale-one-lab-mcp --doctor --plan-fixes
 ```
 
 This emits a no-write JSON repair plan. The plan can recommend one of four
@@ -35,7 +35,7 @@ manual because they require authority outside the local package or a live host.
 Fully quit Premiere Pro, then make that closure explicit:
 
 ```powershell
-premiere-pro-mcp --doctor --apply-fixes --confirm-premiere-closed
+scale-one-lab-mcp --doctor --apply-fixes --confirm-premiere-closed
 ```
 
 Without `--confirm-premiere-closed`, `--apply-fixes` makes no changes and

@@ -438,7 +438,7 @@ export function getCaptionAuthoringTools() {
               },
               render_verification: { ...CAPTION_RENDER_VERIFICATION_GUIDANCE },
               applied: false,
-              mutation_refused: "This tool provides guidance only. MCP for Adobe Premiere Pro does not expose a CaptionTrack style mutation API because Premiere does not expose one through documented ExtendScript, QE DOM, or UXP surfaces. Apply caption styles manually in Premiere's Properties panel (or Essential Graphics) and save them as a Track Style. Per-word colour and Upgrade Caption to Graphic are also manual.",
+              mutation_refused: "This tool provides guidance only. Scale One Lab MCP does not expose a CaptionTrack style mutation API because Premiere does not expose one through documented ExtendScript, QE DOM, or UXP surfaces. Apply caption styles manually in Premiere's Properties panel (or Essential Graphics) and save them as a Track Style. Per-word colour and Upgrade Caption to Graphic are also manual.",
               safe_zones: presetStyle?.safe_zone_recommendation ?? captionSafeZoneRecommendation(),
               ...(standardEntry ? { standard: standardEntry } : {}),
               standards_table: standardsTable,

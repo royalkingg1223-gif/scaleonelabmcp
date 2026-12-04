@@ -1,7 +1,7 @@
-# MCP for Adobe Premiere Pro Setup Guide for AI Assistants
+# Scale One Lab MCP Setup Guide for AI Assistants
 
-Use this file as a portable, client-neutral setup and operating guide for [MCP for
-Adobe Premiere Pro](https://github.com/leancoderkavy/premiere-pro-mcp). Download it, attach it
+Use this file as a portable, client-neutral setup and operating guide for [Scale One Lab
+MCP](https://github.com/royalkingg1223-gif/scale-one-lab-mcp). Download it, attach it
 to any AI conversation that accepts files or project instructions, and ask the
 assistant to follow the **Assistant operating rules** below.
 
@@ -34,8 +34,8 @@ Install CEP as the compatibility connector for older hosts and operations that
 do not yet have a documented UXP route:
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Add this server configuration in the client's MCP settings. The exact settings
@@ -46,7 +46,7 @@ location with this server entry:
 {
   "mcpServers": {
     "premiere-pro": {
-      "command": "premiere-pro-mcp"
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -60,7 +60,7 @@ from a source build instead:
   "mcpServers": {
     "premiere-pro": {
       "command": "node",
-      "args": ["/absolute/path/to/premiere-pro-mcp/dist/index.js"]
+      "args": ["/absolute/path/to/scale-one-lab-mcp/dist/index.js"]
     }
   }
 }
@@ -68,8 +68,8 @@ from a source build instead:
 
 Build the source checkout with `npm ci` followed by `npm run build` before
 using the source-build configuration. Then restart Premiere, open a project,
-and open **Window > UXP Plugins > MCP for Adobe Premiere Pro**. When using CEP,
-open **Window > Extensions > MCP for Adobe Premiere Pro** instead.
+and open **Window > UXP Plugins > Scale One Lab MCP**. When using CEP,
+open **Window > Extensions > Scale One Lab MCP** instead.
 
 Set `PREMIERE_BRIDGE_MODE=cep` in the server environment only when CEP must be
 forced while UXP is connected. The default `auto` diagnostic selects connected
@@ -84,8 +84,8 @@ or plugin format.
 
 ### Claude Desktop
 
-1. Open the [latest release](https://github.com/leancoderkavy/premiere-pro-mcp/releases/latest)
-   and download the `premiere-pro-mcp-<version>.mcpb` bundle plus the UXP
+1. Open the [latest release](https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/latest)
+   and download the `scale-one-lab-mcp-<version>.mcpb` bundle plus the UXP
    `.ccx` connector for Premiere 25.6+. Download `MCPBridgeCEP.zxp` when CEP
    compatibility is needed.
 2. In Claude Desktop, choose **Settings > Extensions > Advanced settings >
@@ -104,8 +104,8 @@ Premiere connector:
 
 ```bash
 codex plugin marketplace add .
-codex plugin add premiere-pro@premiere-pro-mcp
-npx -y premiere-pro-mcp@1.14.7 --install-cep
+codex plugin add premiere-pro@scale-one-lab-mcp
+npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --install-cep
 ```
 
 Restart Premiere Pro and start a new Codex session after installation. The
@@ -117,14 +117,14 @@ server communicate with the running Premiere application.
 In Claude Code, add this repository's marketplace and install the plugin:
 
 ```text
-/plugin marketplace add leancoderkavy/premiere-pro-mcp
-/plugin install premiere-pro@premiere-pro-mcp
+/plugin marketplace add royalkingg1223-gif/scale-one-lab-mcp
+/plugin install premiere-pro@scale-one-lab-mcp
 ```
 
 Then install the Premiere connector and start a new Claude Code session:
 
 ```bash
-npx -y premiere-pro-mcp@1.14.7 --install-cep
+npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --install-cep
 ```
 
 ## Verify before any edit
@@ -142,7 +142,7 @@ project, or active-sequence issue first. For a local package and configuration
 diagnostic, run:
 
 ```bash
-premiere-pro-mcp --doctor
+scale-one-lab-mcp --doctor
 ```
 
 Once the connection check succeeds, ask the assistant to run
@@ -168,7 +168,7 @@ must confirm that it will:
 Suggested acknowledgment:
 
 ```text
-I have read the MCP for Adobe Premiere Pro setup guide. I will first verify the local
+I have read the Scale One Lab MCP setup guide. I will first verify the local
 connection without making changes, propose a bounded plan before any edit, and
 wait for your explicit approval. I will report what Premiere verifies and any
 remaining limitations.
@@ -234,8 +234,8 @@ approval.
 - For a global npm installation, check for and apply an update with:
 
   ```bash
-  premiere-pro-mcp --check-update
-  premiere-pro-mcp --update
+  scale-one-lab-mcp --check-update
+  scale-one-lab-mcp --update
   ```
 
   After updating, restart both Premiere and the MCP client, then repeat the
@@ -250,4 +250,4 @@ approval.
 - [Supported actions and capability boundaries](docs/supported-actions.md)
 - [English quick start](docs/quickstart/en.md)
 - [Security policy](SECURITY.md)
-- [Issue tracker and support](https://github.com/leancoderkavy/premiere-pro-mcp/issues)
+- [Issue tracker and support](https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues)

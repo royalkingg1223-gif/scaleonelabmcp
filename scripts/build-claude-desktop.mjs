@@ -119,7 +119,7 @@ await runMcpb(["validate", path.join(stage, "manifest.json")]);
 
 const mcpbPath = path.join(
   artifacts,
-  `premiere-pro-mcp-${packageJson.version}.mcpb`,
+  `scale-one-lab-mcp-${packageJson.version}.mcpb`,
 );
 await runMcpb(["pack", stage, mcpbPath]);
 await runMcpb(["info", mcpbPath]);

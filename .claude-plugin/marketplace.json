@@ -1,11 +1,11 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
-  "name": "premiere-pro-mcp",
+  "name": "scale-one-lab-mcp",
   "owner": {
-    "name": "Premiere Pro MCP contributors"
+    "name": "Scale One Lab"
   },
   "metadata": {
-    "description": "Claude Code integrations for Adobe Premiere Pro."
+    "description": "Scale One Lab MCP integrations for Adobe Premiere Pro."
   },
   "plugins": [
     {

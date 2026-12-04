@@ -13,7 +13,7 @@ Record one short, uncut, fixture-only workflow that makes the product's
 boundaries visible:
 
 1. Install the current package and connector on a supported computer.
-2. Run `premiere-pro-mcp --doctor` and preserve its redacted result.
+2. Run `scale-one-lab-mcp --doctor` and preserve its redacted result.
 3. Open a disposable project in a licensed Premiere host, then perform the
    safe connection check through an MCP client.
 4. Import a fixture caption artifact or use an existing fixture sequence.

@@ -491,7 +491,7 @@ export const CAPTION_GRAPHIC_UPGRADE_GUIDANCE = {
     "Keep or mute the original caption track deliberately: upgraded graphics no longer export as sidecar captions, and edits to the graphics do not flow back to the caption track.",
   ],
   limitations: [
-    "MCP for Adobe Premiere Pro cannot run Upgrade Caption to Graphic: Premiere exposes no documented menu-command API, and the UXP caption API has no caption item text or style access.",
+    "Scale One Lab MCP cannot run Upgrade Caption to Graphic: Premiere exposes no documented menu-command API, and the UXP caption API has no caption item text or style access.",
     "After an upgrade, the graphics are ordinary video-track clips, so timeline inspection tools can read their placement. Their text and per-word styling have no documented edit API.",
   ],
 } as const;

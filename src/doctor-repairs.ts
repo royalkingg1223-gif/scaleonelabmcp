@@ -47,7 +47,7 @@ function defaultRunInstaller(platform: NodeJS.Platform, projectRoot: string): vo
   if ((platform === "win32" || platform === "darwin") && !existsSync(script)) {
     throw new Error(
       "The connector installer script is not bundled here (the Claude Desktop extension omits scripts/). "
-      + "Install the signed MCPBridgeCEP.zxp from the GitHub release, or run `npx -y premiere-pro-mcp --install-cep`.",
+      + "Install the signed MCPBridgeCEP.zxp from the GitHub release, or run `npx -y @scaleonelab/scale-one-lab-mcp --install-cep`.",
     );
   }
   if (platform === "win32") {

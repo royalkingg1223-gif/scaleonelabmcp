@@ -19,7 +19,7 @@ describe("Codex plugin package", () => {
     expect(plugin.skills).toBe("./skills/");
     expect(plugin.mcpServers).toBe("./.mcp.json");
     expect(mcp.mcpServers["premiere-pro"].args).toContain(
-      `premiere-pro-mcp@${publishedVersion}`,
+      `@scaleonelab/scale-one-lab-mcp@${publishedVersion}`,
     );
   });
 
@@ -29,7 +29,7 @@ describe("Codex plugin package", () => {
       (plugin: { name: string }) => plugin.name === "premiere-pro",
     );
 
-    expect(marketplace.name).toBe("premiere-pro-mcp");
+    expect(marketplace.name).toBe("scale-one-lab-mcp");
     expect(entry).toMatchObject({
       source: { source: "local", path: "./plugins/premiere-pro" },
       policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
@@ -70,7 +70,7 @@ describe("Claude distributions", () => {
     );
     const mcp = readJson("claude-plugins/premiere-pro/.mcp.json");
 
-    expect(marketplace.name).toBe("premiere-pro-mcp");
+    expect(marketplace.name).toBe("scale-one-lab-mcp");
     expect(marketplace.plugins[0]).toMatchObject({
       name: "premiere-pro",
       source: "./claude-plugins/premiere-pro",
@@ -79,7 +79,7 @@ describe("Claude distributions", () => {
     expect(plugin.version).toBe(pkg.version);
     expect(plugin.mcpServers).toBe("./.mcp.json");
     expect(mcp.mcpServers["premiere-pro"].args).toContain(
-      `premiere-pro-mcp@${publishedVersion}`,
+      `@scaleonelab/scale-one-lab-mcp@${publishedVersion}`,
     );
   });
 
@@ -125,7 +125,7 @@ describe("Claude distributions", () => {
 
     expect(manifest).toMatchObject({
       manifest_version: "0.4",
-      name: "premiere-pro-mcp",
+      name: "scale-one-lab-mcp",
       version: pkg.version,
       server: {
         type: "node",

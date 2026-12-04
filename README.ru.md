@@ -1,10 +1,10 @@
-# MCP для Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > Это локализованное краткое руководство. Английский [README.md](README.md) остаётся каноническим источником данных о версиях, количестве инструментов, совместимости и текущих ограничениях.
 
-Независимый локальный MCP-сервер для проверяемых рабочих процессов Adobe Premiere Pro с Claude, Cursor, Codex и другими MCP-совместимыми клиентами. Проект бесплатный, распространяется по лицензии MIT и публикуется в npm только как [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp).
+Независимый локальный MCP-сервер для проверяемых рабочих процессов Adobe Premiere Pro с Claude, Cursor, Codex и другими MCP-совместимыми клиентами. Проект бесплатный, распространяется по лицензии MIT и публикуется в npm только как [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp).
 
 Проект не связан с Adobe Inc. и не одобрен ею.
 
@@ -23,8 +23,8 @@
 Требования: Node.js 20.19 или новее, Premiere Pro 2020–2026 и совместимый MCP-клиент.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Перезапустите Premiere Pro и настройте клиент на запуск:
@@ -32,8 +32,8 @@ premiere-pro-mcp --install-cep
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ premiere-pro-mcp --install-cep
 
 ## Подробнее
 
-[Установка](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [Опубликованные инструменты](https://premiere-pro-mcp.com/tools/) · [Решение проблем](https://premiere-pro-mcp.com/docs/troubleshooting/) · [Данные релиза](https://premiere-pro-mcp.com/facts/) · [Безопасность](SECURITY.md) · [Участие](CONTRIBUTING.md)
+[Установка](README.md) · [Опубликованные инструменты](docs/supported-actions.md) · [Решение проблем](README.md#troubleshooting) · [Данные релиза](docs/release-facts.md) · [Безопасность](SECURITY.md) · [Участие](CONTRIBUTING.md)
 
 ## Лицензия
 

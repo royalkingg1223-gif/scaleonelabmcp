@@ -1,10 +1,10 @@
-# Adobe Premiere Pro MCP
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > 这是本地化入门指南。英文 [README.md](README.md) 是版本、工具数量、兼容性和当前限制的唯一权威来源。
 
-这是一个独立、本地运行的 MCP 服务器，可让 Claude、Cursor、Codex 及其他兼容 MCP 的客户端以可审查的方式操作 Adobe Premiere Pro。项目免费、采用 MIT 许可证，并且在 npm 上仅以 [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp) 名称发布。
+这是一个独立、本地运行的 MCP 服务器，可让 Claude、Cursor、Codex 及其他兼容 MCP 的客户端以可审查的方式操作 Adobe Premiere Pro。项目免费、采用 MIT 许可证，并且在 npm 上仅以 [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp) 名称发布。
 
 本项目与 Adobe Inc. 无隶属关系，也未获得其认可。
 
@@ -23,8 +23,8 @@
 要求：Node.js 20.19 或更高版本、Premiere Pro 2020–2026，以及兼容的 MCP 客户端。
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 重启 Premiere Pro，然后让客户端运行：
@@ -32,8 +32,8 @@ premiere-pro-mcp --install-cep
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ premiere-pro-mcp --install-cep
 
 ## 更多信息
 
-[安装指南](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [已发布工具](https://premiere-pro-mcp.com/tools/) · [故障排除](https://premiere-pro-mcp.com/docs/troubleshooting/) · [版本事实](https://premiere-pro-mcp.com/facts/) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md)
+[安装指南](README.md) · [已发布工具](docs/supported-actions.md) · [故障排除](README.md#troubleshooting) · [版本事实](docs/release-facts.md) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md)
 
 ## 许可证
 

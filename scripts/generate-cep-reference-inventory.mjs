@@ -50,7 +50,7 @@ async function repositoryTree(source) {
     const name = source.repository.replaceAll("/", "__");
     return JSON.parse(await readFile(resolve(fixtureDirectory, `${name}.json`), "utf8"));
   }
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": "premiere-pro-mcp-inventory" };
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "scale-one-lab-mcp-inventory" };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const response = await fetch(
     `https://api.github.com/repos/${source.repository}/git/trees/${source.commit}?recursive=1`,

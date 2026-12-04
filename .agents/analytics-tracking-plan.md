@@ -1,8 +1,8 @@
-# Premiere Pro MCP Tracking Plan
+# Scale One Lab MCP Tracking Plan
 
-> Website events are implemented in
-> [leancoderkavy/premiere-pro-mcp-site](https://github.com/leancoderkavy/premiere-pro-mcp-site).
 > Server events are implemented here in `src/telemetry.ts` and the HTTP transport.
+> This repository does not include a marketing website; website event planning is
+> out of scope for this checkout.
 
 **Last updated:** 2026-09-15
 
@@ -16,7 +16,7 @@
 ## Tools and boundaries
 
 - The public landing uses GA4 and PostHog for page views and bounded setup interactions. PostHog website events are tagged `surface=website` and do not create person profiles.
-- The MCP server uses PostHog only when a production key is configured. Server events are tagged `service=premiere-pro-mcp` and use a server identifier, not a browser identifier.
+- The MCP server uses PostHog only when a production key is configured. Server events are tagged `service=scale-one-lab-mcp` and use a server identifier, not a browser identifier.
 - Never send prompts, arguments, tool results, project or media names, file paths, tokens, IP addresses, or profile contents.
 - Website analytics and server activation are separate datasets unless an explicit privacy-reviewed anonymous correlation mechanism is introduced later.
 

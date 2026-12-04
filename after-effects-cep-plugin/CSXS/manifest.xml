@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.mcp.aftereffects.bridge" ExtensionBundleVersion="1.32.0" ExtensionBundleName="MCP for Adobe After Effects">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.mcp.aftereffects.bridge" ExtensionBundleVersion="1.32.0" ExtensionBundleName="Scale One Lab MCP for After Effects">
   <ExtensionList>
     <Extension Id="com.mcp.aftereffects.bridge.panel" Version="1.32.0"/>
     <Extension Id="com.mcp.aftereffects.bridge.headless" Version="1.32.0"/>
@@ -29,7 +29,7 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>MCP for Adobe After Effects</Menu>
+          <Menu>Scale One Lab MCP for After Effects</Menu>
           <Geometry><Size><Height>250</Height><Width>390</Width></Size><MinSize><Height>200</Height><Width>320</Width></MinSize></Geometry>
           <Icons/>
         </UI>

@@ -5,26 +5,26 @@ const now = () => new Date("2026-09-09T08:00:00Z");
 function publicApi(options: { failGithub?: boolean; mismatchedWindow?: boolean; wrongIdentity?: boolean; missingStars?: boolean; incompleteSearch?: boolean; missingSearchEntry?: boolean } = {}) {
   return async (url: string) => {
     const requestUrl = new URL(url);
-    const ours = requestUrl.pathname === "/repos/leancoderkavy/premiere-pro-mcp" ||
-      requestUrl.pathname === "/downloads/point/last-week/premiere-pro-mcp";
+    const ours = requestUrl.pathname === "/repos/royalkingg1223-gif/scale-one-lab-mcp" ||
+      requestUrl.pathname === "/downloads/point/last-week/@scaleonelab/scale-one-lab-mcp";
     if (requestUrl.hostname === "api.github.com" && requestUrl.pathname === "/search/repositories") return { ok: true, json: async () => ({
       incomplete_results: options.incompleteSearch ?? false,
       total_count: 47,
       items: [
         { full_name: "hetpatel-11/Adobe_Premiere_Pro_MCP" },
-        ...(options.missingSearchEntry ? [] : [{ full_name: "leancoderkavy/premiere-pro-mcp" }]),
+        ...(options.missingSearchEntry ? [] : [{ full_name: "royalkingg1223-gif/scale-one-lab-mcp" }]),
       ],
     }) };
     if (requestUrl.hostname === "api.github.com") {
       if (options.failGithub) return { ok: false, status: 403 };
       return { ok: true, json: async () => ({
-        full_name: options.wrongIdentity ? "someone/else" : ours ? "leancoderkavy/premiere-pro-mcp" : "hetpatel-11/Adobe_Premiere_Pro_MCP",
+        full_name: options.wrongIdentity ? "someone/else" : ours ? "royalkingg1223-gif/scale-one-lab-mcp" : "hetpatel-11/Adobe_Premiere_Pro_MCP",
         stargazers_count: options.missingStars ? undefined : ours ? 240 : 529,
         forks_count: ours ? 39 : 110,
       }) };
     }
     return { ok: true, json: async () => ({
-      package: ours ? "premiere-pro-mcp" : "adobe-premiere-pro-mcp",
+      package: ours ? "@scaleonelab/scale-one-lab-mcp" : "adobe-premiere-pro-mcp",
       downloads: ours ? 1897 : 1123, start: "2026-08-31",
       end: options.mismatchedWindow && !ours ? "2026-09-05" : "2026-09-06",
     }) };

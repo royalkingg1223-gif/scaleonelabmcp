@@ -1,4 +1,4 @@
-# Premiere Pro MCP
+# Scale One Lab MCP
 
 Follow the repository root `AGENTS.md`. It is the canonical map of architecture, commands, ExtendScript rules, UXP vs CEP, verification language, telemetry, and claims.
 

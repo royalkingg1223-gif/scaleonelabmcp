@@ -1,10 +1,10 @@
 {
   "mcpServers": {
     "premiere-pro": {
-      "title": "Premiere Pro MCP",
-      "description": "Inspect and edit a local Adobe Premiere Pro project through the Premiere Pro MCP bridge.",
+      "title": "Scale One Lab MCP",
+      "description": "Inspect and edit a local Adobe Premiere Pro project through the Scale One Lab MCP bridge.",
       "command": "npx",
-      "args": ["-y", "premiere-pro-mcp@1.31.0"]
+      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
     }
   }
 }

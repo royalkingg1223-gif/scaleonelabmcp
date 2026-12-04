@@ -1,4 +1,4 @@
-/* MCP for Adobe Premiere Pro - platform launcher for the optional agent chat.
+/* Scale One Lab MCP - platform launcher for the optional agent chat.
  *
  * Everything that depends on the operating system is here, so it can be checked
  * on Windows and macOS separately from the chat: finding the AI command-line
@@ -119,24 +119,24 @@
         : ["/usr/local/lib/node_modules", "/opt/homebrew/lib/node_modules"];
       var found = [];
       for (var i = 0; i < roots.length; i++) {
-        var packageDir = path.join(roots[i], "premiere-pro-mcp");
+        var packageDir = path.join(roots[i], "@scaleonelab", "scale-one-lab-mcp");
         var entry = existing(path.join(packageDir, "dist", "index.js"));
         if (!entry) continue;
         var metadata = null;
         try { metadata = JSON.parse(fs.readFileSync(path.join(packageDir, "package.json"), "utf8")); } catch (e) {}
-        if (!metadata || metadata.name !== "premiere-pro-mcp") continue;
+        if (!metadata || metadata.name !== "@scaleonelab/scale-one-lab-mcp") continue;
         if (metadata.version === options.version) return entry;
         found.push(String(metadata.version));
       }
-      throw new Error("The chat needs premiere-pro-mcp " + options.version + " installed, the same version as this panel" +
+      throw new Error("The chat needs scale-one-lab-mcp " + options.version + " installed, the same version as this panel" +
         (found.length ? " (found " + found.join(", ") + ")" : "") +
-        ". In a terminal, run: npm install -g premiere-pro-mcp@" + options.version);
+        ". In a terminal, run: npm install -g @scaleonelab/scale-one-lab-mcp@" + options.version);
     }
 
     /** How the AI tools start the MCP server. Never falls back to a download. */
     function mcpLaunch(bridgeDir, toolPack) {
       var node = nodeExe();
-      if (!node) throw new Error("Node.js wasn't found, so the Premiere MCP server can't start. Install Node.js 20.19 or later, then restart Premiere Pro.");
+      if (!node) throw new Error("Node.js wasn't found, so the Scale One Lab MCP server can't start. Install Node.js 20.19 or later, then restart Premiere Pro.");
       if (!bridgeDir) throw new Error("The Premiere bridge folder isn't set.");
       return {
         command: node,

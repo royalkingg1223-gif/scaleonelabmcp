@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Scale One Lab MCP architecture</title>
+  <desc id="desc">An AI client connects to the local Scale One Lab MCP server, which bridges to Adobe Premiere Pro through CEP or UXP and to After Effects through a separate CEP connector.</desc>
+  <rect width="1200" height="520" fill="#fafafa"/>
+  <g fill="none" stroke="#111111" stroke-width="2">
+    <rect x="40" y="40" width="1090" height="440" rx="20"/>
+    <rect x="80" y="205" width="220" height="110" rx="12"/>
+    <rect x="430" y="165" width="300" height="190" rx="12"/>
+    <rect x="850" y="80" width="230" height="100" rx="12"/>
+    <rect x="850" y="215" width="230" height="100" rx="12"/>
+    <rect x="850" y="350" width="230" height="100" rx="12"/>
+  </g>
+  <g fill="#111111" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="72" y="88" font-size="20" font-weight="700" letter-spacing="1">SCALE ONE LAB</text>
+    <text x="72" y="114" font-size="15" fill="#555555">Local-first Adobe automation over MCP</text>
+    <text x="105" y="252" font-size="18" font-weight="600">AI client</text>
+    <text x="105" y="278" font-size="13" fill="#555555">Claude · Cursor · Codex</text>
+    <text x="105" y="298" font-size="13" fill="#555555">stdio or authenticated HTTP</text>
+    <text x="455" y="215" font-size="18" font-weight="600">Scale One Lab MCP</text>
+    <text x="455" y="242" font-size="13" fill="#555555">TypeScript / Node.js</text>
+    <text x="455" y="264" font-size="13" fill="#555555">453 core tools · capability gates</text>
+    <text x="455" y="286" font-size="13" fill="#555555">plans · readback · receipts</text>
+    <text x="455" y="316" font-size="13" fill="#555555">stdio + Streamable HTTP</text>
+    <text x="875" y="118" font-size="16" font-weight="600">CEP bridge</text>
+    <text x="875" y="144" font-size="13" fill="#555555">ExtendScript / QE DOM</text>
+    <text x="875" y="253" font-size="16" font-weight="600">UXP bridge</text>
+    <text x="875" y="279" font-size="13" fill="#555555">Premiere 25.6+ · token auth</text>
+    <text x="875" y="388" font-size="16" font-weight="600">After Effects CEP</text>
+    <text x="875" y="414" font-size="13" fill="#555555">MOGRT studio · render handoff</text>
+    <text x="1000" y="314" font-size="12" fill="#777777">Premiere Pro</text>
+    <text x="1010" y="449" font-size="12" fill="#777777">After Effects</text>
+  </g>
+  <g fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round">
+    <path d="M300 260 H430"/>
+    <path d="M730 232 H790 V130 H850"/>
+    <path d="M730 260 H850"/>
+    <path d="M730 288 H790 V400 H850"/>
+    <path d="M410 180 V160 H450" stroke-dasharray="4 4"/>
+  </g>
+  <g fill="#111111">
+    <path d="M424 254 L436 260 L424 266 Z"/>
+    <path d="M844 124 L856 130 L844 136 Z"/>
+    <path d="M844 254 L856 260 L844 266 Z"/>
+    <path d="M844 394 L856 400 L844 406 Z"/>
+  </g>
+</svg>

@@ -39,7 +39,12 @@ export function validateClaudeManifest(manifest, packageJson) {
   assert(manifest.$schema === MCPB_SCHEMA, "Claude manifest must reference the MCPB v0.4 schema");
   assert(manifest.manifest_version === "0.4", "Claude manifest must use manifest_version 0.4");
   assert(!("dxt_version" in manifest), "Claude manifest must not use deprecated dxt_version");
-  assert(manifest.name === packageJson.name, "Claude manifest name must match package.json");
+  // MCPB uses a bundle slug while npm packages may be scoped. Compare against
+  // the unscoped package name so @scope/name maps to name.
+  const expectedManifestName = packageJson.name.includes("/")
+    ? packageJson.name.slice(packageJson.name.lastIndexOf("/") + 1)
+    : packageJson.name;
+  assert(manifest.name === expectedManifestName, "Claude manifest name must match the package name");
   assert(
     manifest.version === packageJson.version,
     "Claude manifest version must match package.json",
@@ -147,7 +152,7 @@ export function validateUxpManifest(manifest, packageJson, { expectedId } = {}) 
       manifest.entrypoints.some(
         (entrypoint) => entrypoint.type === "panel" && entrypoint.id === "mcpBridgePanel",
       ),
-    "UXP package must include the MCP for Adobe Premiere Pro panel entry point",
+    "UXP package must include the Scale One Lab MCP panel entry point",
   );
   assert(
     manifest.requiredPermissions?.localFileSystem === "request",

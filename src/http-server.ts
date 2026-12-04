@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * HTTP/SSE transport entry point for remote deployment (e.g. Fly.io).
+ * HTTP/SSE transport entry point for operator-managed self-hosting.
  *
  * The MCP server is identical to the stdio version — only the transport differs.
  * Clients connect via the MCP Streamable HTTP transport:
@@ -51,28 +51,6 @@ import {
   RequestBodyTooLargeError,
 } from "./http-admission.js";
 
-/**
- * The product website lives in its own repository and is served from
- * https://premiere-pro-mcp.com. This process only serves MCP, health, and
- * OAuth discovery. Browser traffic that reaches a known public alias of the
- * hosted deployment is sent to the website; every other host gets a plain 404.
- */
-const PUBLIC_SITE_ORIGIN = "https://premiere-pro-mcp.com";
-
-function isPublicSiteAlias(hostHeader: string | undefined): boolean {
-  // Only the Host header is consulted; forwarded host headers are never trusted.
-  const hostname = hostHeader?.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!hostname) return false;
-  return hostname === "premiere-pro-mcp.fly.dev" || hostname.endsWith(".premiere-pro-mcp.com");
-}
-
-function publicSiteLocation(rawUrl: string): string {
-  // Parse against a fixed base so absolute-form and protocol-relative request
-  // targets can never change the redirect origin.
-  const url = new URL(rawUrl, "http://localhost");
-  return `${PUBLIC_SITE_ORIGIN}${url.pathname}${url.search}`;
-}
-
 const PORT = parseInt(process.env.PORT ?? "3000", 10);
 const HTTP_HOST = process.env.MCP_HTTP_HOST || "0.0.0.0";
 let httpAuth: ReturnType<typeof readHttpAuthConfiguration>;
@@ -81,7 +59,7 @@ try {
   httpAuth = readHttpAuthConfiguration(process.env);
   admissionSettings = readHttpAdmissionSettings(process.env);
 } catch (error) {
-  console.error("[premiere-pro-mcp] Refusing to start:", error instanceof Error ? error.message : error);
+  console.error("[scale-one-lab-mcp] Refusing to start:", error instanceof Error ? error.message : error);
   process.exit(1);
   throw error;
 }
@@ -105,16 +83,16 @@ const mediaWatchRegistry = new MediaWatchRegistry();
 const mcpHandler = createMcpHandler(
   () => createServer(bridgeOptions, { telemetry, contextRepository: projectContextRepository, mediaWatchRegistry, statelessHttp: true }),
   {
-    onerror: (error) => console.error("[premiere-pro-mcp] MCP handler error:", telemetryErrorType(error)),
+    onerror: (error) => console.error("[scale-one-lab-mcp] MCP handler error:", telemetryErrorType(error)),
   },
 );
 const handleMcpRequest = toNodeHandler(mcpHandler, {
-  onerror: (error) => console.error("[premiere-pro-mcp] MCP Node adapter error:", telemetryErrorType(error)),
+  onerror: (error) => console.error("[scale-one-lab-mcp] MCP Node adapter error:", telemetryErrorType(error)),
 });
 
 const tempDir = getTempDir(bridgeOptions);
-console.error(`[premiere-pro-mcp] Starting HTTP server on port ${PORT}...`);
-console.error(`[premiere-pro-mcp] Temp directory: ${tempDir}`);
+console.error(`[scale-one-lab-mcp] Starting HTTP server on port ${PORT}...`);
+console.error(`[scale-one-lab-mcp] Temp directory: ${tempDir}`);
 cleanupTempDir(bridgeOptions);
 
 // Each request gets its own transport+server instance (stateless per-request model)
@@ -131,7 +109,7 @@ const httpServer = http.createServer(async (req, res) => {
   // Health check
   if (req.method === "GET" && pathname === "/health") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify({ status: "ok", service: "premiere-pro-mcp", version: SERVER_VERSION }));
+    res.end(JSON.stringify({ status: "ok", service: "scale-one-lab-mcp", version: SERVER_VERSION }));
     return;
   }
 
@@ -149,17 +127,8 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
-  // Only /mcp reaches the MCP transport. Website paths on a public alias go to
-  // the website; everything else is a small 404.
+  // Only /mcp reaches the MCP transport. Everything else is a small 404.
   if (pathname !== "/mcp") {
-    if ((req.method === "GET" || req.method === "HEAD") && isPublicSiteAlias(req.headers.host)) {
-      res.writeHead(308, {
-        "Location": publicSiteLocation(req.url!),
-        "Cache-Control": "public, max-age=3600",
-      });
-      res.end();
-      return;
-    }
     res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(req.method === "HEAD" ? undefined : JSON.stringify({ error: "Not found" }));
     return;
@@ -302,7 +271,7 @@ const httpServer = http.createServer(async (req, res) => {
       duration_ms: Date.now() - requestStartedAt,
       error_type: telemetryErrorType(err),
     });
-    console.error("[premiere-pro-mcp] Request error:", telemetryErrorType(err));
+    console.error("[scale-one-lab-mcp] Request error:", telemetryErrorType(err));
     if (!res.headersSent) {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Internal server error" }));
@@ -316,19 +285,19 @@ httpServer.keepAliveTimeout = admissionSettings.keepAliveTimeoutMs;
 httpServer.maxRequestsPerSocket = admissionSettings.maxRequestsPerSocket;
 
 httpServer.listen(PORT, HTTP_HOST, () => {
-  console.error(`[premiere-pro-mcp] HTTP server listening on ${HTTP_HOST}:${PORT}`);
-  console.error(`[premiere-pro-mcp] MCP endpoint: http://${HTTP_HOST}:${PORT}/mcp`);
+  console.error(`[scale-one-lab-mcp] HTTP server listening on ${HTTP_HOST}:${PORT}`);
+  console.error(`[scale-one-lab-mcp] MCP endpoint: http://${HTTP_HOST}:${PORT}/mcp`);
   if (oauthResourceServer) {
-    console.error(`[premiere-pro-mcp] Auth: OAuth bearer tokens required`);
+    console.error(`[scale-one-lab-mcp] Auth: OAuth bearer tokens required`);
   } else if (httpAuth.authToken) {
-    console.error(`[premiere-pro-mcp] Auth: Bearer token required`);
+    console.error(`[scale-one-lab-mcp] Auth: Bearer token required`);
   } else {
-    console.error(`[premiere-pro-mcp] Auth: disabled outside production for an explicit local/test override`);
+    console.error(`[scale-one-lab-mcp] Auth: disabled outside production for an explicit local/test override`);
   }
 });
 
 async function shutdown(signal: string) {
-  console.error(`[premiere-pro-mcp] ${signal} received, shutting down...`);
+  console.error(`[scale-one-lab-mcp] ${signal} received, shutting down...`);
   httpServer.close();
   await mcpHandler.close();
   await projectContextRepository.close();

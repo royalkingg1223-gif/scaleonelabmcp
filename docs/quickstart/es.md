@@ -1,4 +1,4 @@
-# Inicio rápido de Premiere MCP
+# Inicio rápido de Scale One Lab MCP
 
 Esta es una traducción asistida por máquina del origen en
 [inglés](en.md); agradecemos la revisión de la comunidad. Úsela junto con el
@@ -24,11 +24,11 @@ aplicaciones.
 Para otro cliente MCP, instale el servidor y después el conector CEP:
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
-Configure el cliente para ejecutar `premiere-pro-mcp`. El README completo
+Configure el cliente para ejecutar `scale-one-lab-mcp`. El README completo
 incluye ejemplos JSON específicos por cliente.
 
 <!-- quickstart:section=prove-connection -->
@@ -36,13 +36,13 @@ incluye ejemplos JSON específicos por cliente.
 
 1. Abra Premiere, abra el proyecto de prueba copiado y abra una secuencia
    activa.
-2. En Premiere, elija **Window > Extensions > MCP for Adobe Premiere Pro**.
+2. En Premiere, elija **Window > Extensions > Scale One Lab MCP**.
    “Running” significa que el puente del panel está disponible; no demuestra
    que se haya completado una edición.
 3. Ejecute la comprobación local:
 
    ```bash
-   premiere-pro-mcp --doctor
+   scale-one-lab-mcp --doctor
    ```
 
 4. Pida al cliente de IA: `Run verify_premiere_connection. Make no changes.`
@@ -68,7 +68,7 @@ anterior.
 Cierre Premiere por completo y después elimine solamente este conector CEP:
 
 ```bash
-premiere-pro-mcp --uninstall-cep
+scale-one-lab-mcp --uninstall-cep
 ```
 
 Esto deja sin cambios la configuración compartida de depuración de Adobe para

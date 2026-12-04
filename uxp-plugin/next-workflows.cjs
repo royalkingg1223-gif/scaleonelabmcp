@@ -668,7 +668,7 @@
           if (!action || compoundAction.addAction(action) === false) {
             throw commandError("UXP_ACTION_REJECTED", "Premiere rejected the checkpoint set action");
           }
-        }, "Set Premiere MCP checkpoint");
+        }, "Set Scale One Lab MCP checkpoint");
       });
       if (!committed) throw commandError("UXP_VERIFICATION_FAILED", "Premiere did not commit the checkpoint transaction");
       if (!context.properties.hasValue(context.key)) throw commandError("UXP_VERIFICATION_FAILED", "Checkpoint was absent after the transaction");
@@ -695,7 +695,7 @@
           if (!action || compoundAction.addAction(action) === false) {
             throw commandError("UXP_ACTION_REJECTED", "Premiere rejected the checkpoint clear action");
           }
-        }, "Clear Premiere MCP checkpoint");
+        }, "Clear Scale One Lab MCP checkpoint");
       });
       if (!committed || context.properties.hasValue(context.key)) {
         throw commandError("UXP_VERIFICATION_FAILED", "Checkpoint remained after the clear transaction");

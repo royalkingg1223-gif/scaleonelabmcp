@@ -1,4 +1,4 @@
-# Contributing to Premiere Pro MCP Server
+# Contributing to Scale One Lab MCP
 
 Thanks for your interest in contributing! This guide covers how to get set up and submit changes.
 
@@ -15,8 +15,8 @@ AI agents should start with [`AGENTS.md`](AGENTS.md). That file is the current a
 ### Getting started
 
 ```bash
-git clone https://github.com/leancoderkavy/premiere-pro-mcp.git
-cd premiere-pro-mcp
+git clone https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git
+cd scale-one-lab-mcp
 npm install
 npm run dev          # Watch mode — recompiles on changes
 npm run install-cep  # Install CEP plugin into Premiere Pro
@@ -138,12 +138,9 @@ summaries in release notes, not titles. Package and manifest versions omit `v`.
 The release-name workflow repairs title drift; the linked guide includes preview,
 check, and repair commands. Historical cleanup changes display titles only.
 
-The website (`premiere-pro-mcp.com`) lives in
-[leancoderkavy/premiere-pro-mcp-site](https://github.com/leancoderkavy/premiere-pro-mcp-site).
-It syncs version, tool counts, and provenance from the published npm package on its own
-(every 6 hours, or sooner when the publish workflow dispatches `package-published`), so
-releases need no website pull request. Site copy, design, and analytics changes go to that
-repository.
+This repository does not include a separate website. Product documentation lives in
+`README.md` and `docs/`. Release facts are recorded in `docs/release-facts.md` and
+verified against the published npm tarball.
 
 After a release is published, update the client pins that stay here in one change: the
 README `### Latest release:` heading and install commands, both plugin `.mcp.json` files,

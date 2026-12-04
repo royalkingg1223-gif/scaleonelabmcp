@@ -34,9 +34,9 @@ publication evidence. This naming convention does not authorize a new publicatio
 ## Auditing and repairing titles
 
 ```sh
-GH_REPO=leancoderkavy/premiere-pro-mcp node scripts/normalize-release-names.mjs
-GH_REPO=leancoderkavy/premiere-pro-mcp node scripts/normalize-release-names.mjs --check
-GH_REPO=leancoderkavy/premiere-pro-mcp node scripts/normalize-release-names.mjs --apply
+GH_REPO=royalkingg1223-gif/scale-one-lab-mcp node scripts/normalize-release-names.mjs
+GH_REPO=royalkingg1223-gif/scale-one-lab-mcp node scripts/normalize-release-names.mjs --check
+GH_REPO=royalkingg1223-gif/scale-one-lab-mcp node scripts/normalize-release-names.mjs --apply
 ```
 
 The default command previews changes. `--check` fails on drift. `--apply` updates

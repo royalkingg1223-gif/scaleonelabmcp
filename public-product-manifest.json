@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "premiere-pro-mcp.public-product.v1",
+  "schemaVersion": "scale-one-lab-mcp.public-product.v1",
   "generatedFrom": {
     "evidenceScope": "source_checkout_not_published_package",
     "releaseMetadata": "release-metadata.json",
@@ -7,12 +7,12 @@
     "registryMetadata": "registry/server.json"
   },
   "product": {
-    "name": "MCP for Adobe Premiere Pro",
-    "mcpName": "io.github.leancoderkavy/premiere-pro",
-    "npmPackage": "premiere-pro-mcp",
+    "name": "Scale One Lab MCP",
+    "mcpName": "com.scaleonelab/premiere-pro",
+    "npmPackage": "@scaleonelab/scale-one-lab-mcp",
     "version": "1.32.0",
-    "repository": "https://github.com/leancoderkavy/premiere-pro-mcp",
-    "homepage": "https://premiere-pro-mcp.com/",
+    "repository": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+    "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
     "license": "MIT",
     "localFirst": true,
     "transport": "stdio"

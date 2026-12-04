@@ -1,10 +1,10 @@
-# Adobe Premiere Pro MCP
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > これはローカライズされた入門ガイドです。バージョン、ツール数、互換性、現在の制約については、英語版 [README.md](README.md) が唯一の正規情報です。
 
-Claude、Cursor、Codex などの MCP 対応クライアントから Adobe Premiere Pro の確認可能なワークフローを利用するための、独立したローカル MCP サーバーです。無料の MIT ライセンスで、npm では [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp) という名前だけで公開されています。
+Claude、Cursor、Codex などの MCP 対応クライアントから Adobe Premiere Pro の確認可能なワークフローを利用するための、独立したローカル MCP サーバーです。無料の MIT ライセンスで、npm では [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp) という名前だけで公開されています。
 
 本プロジェクトは Adobe Inc. と提携しておらず、同社の承認も受けていません。
 
@@ -23,8 +23,8 @@ Claude、Cursor、Codex などの MCP 対応クライアントから Adobe Premi
 必要条件：Node.js 20.19 以降、Premiere Pro 2020–2026、MCP 対応クライアント。
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Premiere Pro を再起動し、クライアントを次のように設定します。
@@ -32,8 +32,8 @@ Premiere Pro を再起動し、クライアントを次のように設定しま�
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Premiere Pro を再起動し、クライアントを次のように設定しま�
 
 ## 関連情報
 
-[セットアップ](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [公開ツール](https://premiere-pro-mcp.com/tools/) · [トラブルシューティング](https://premiere-pro-mcp.com/docs/troubleshooting/) · [リリース情報](https://premiere-pro-mcp.com/facts/) · [セキュリティ](SECURITY.md) · [コントリビューション](CONTRIBUTING.md)
+[セットアップ](README.md) · [公開ツール](docs/supported-actions.md) · [トラブルシューティング](README.md#troubleshooting) · [リリース情報](docs/release-facts.md) · [セキュリティ](SECURITY.md) · [コントリビューション](CONTRIBUTING.md)
 
 ## ライセンス
 

@@ -3,7 +3,7 @@
 This is a maintainer checklist, not evidence of Adobe approval, certification, or
 publication. Direct CCX distribution and Adobe Marketplace distribution are separate
 channels and must use the channel-specific package validation path. The current
-Marketplace display name for this release path is **MCP for Adobe Premiere Pro**;
+Marketplace display name for this release path is **Scale One Lab MCP**;
 keep it identical in the portal, CEP bundle/menu, UXP manifest/panel, screenshots,
 and customer-facing listing copy.
 
@@ -11,7 +11,7 @@ and customer-facing listing copy.
 
 - [ ] The candidate commit has green cross-platform CI, dependency audit, and release
   package validation. The website's performance budget is checked in
-  `leancoderkavy/premiere-pro-mcp-site`.
+  `docs/release-facts.md` and `public-product-manifest.json`.
 - [ ] `npm run validate:marketplace-branding` passed at the exact candidate commit.
 - [ ] The signed direct artifact and the Marketplace-targeted CCX are built from the
   exact release commit, with artifact hashes recorded in the release notes.
@@ -29,7 +29,7 @@ and customer-facing listing copy.
 - [ ] Verify the actual listing status in the Adobe Developer Distribution portal.
 - [ ] Resolve every current reviewer finding in the portal. Do not treat a package
   build, a prior review, or a stale overview badge as a resubmission or approval.
-- [ ] Confirm the portal display name is exactly **MCP for Adobe Premiere Pro** and
+- [ ] Confirm the portal display name is exactly **Scale One Lab MCP** and
   update any screenshots or listing fields that show an older panel name.
 - [ ] Enter the portal-issued Marketplace plugin ID only in the protected workflow
   dispatch input; never commit it as a production claim or imply publication from a

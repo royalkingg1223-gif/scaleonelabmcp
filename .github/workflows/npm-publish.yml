@@ -61,8 +61,8 @@ jobs:
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          if npm view "premiere-pro-mcp@${VERSION}" version >/dev/null 2>&1; then
-            echo "premiere-pro-mcp@${VERSION} is already published."
+          if npm view "@scaleonelab/scale-one-lab-mcp@${VERSION}" version >/dev/null 2>&1; then
+            echo "@scaleonelab/scale-one-lab-mcp@${VERSION} is already published."
             exit 1
           fi
       - name: Publish to npm
@@ -75,25 +75,3 @@ jobs:
             exit 1
           fi
           npm publish --provenance --access public --tag "$NPM_DIST_TAG"
-      # The website (leancoderkavy/premiere-pro-mcp-site) syncs published facts
-      # from npm every 6 hours. This dispatch only makes that sync start sooner.
-      # The package is already published here, so a missing token or a failed
-      # dispatch is reported without failing the release.
-      - name: Ask the website to sync the published facts
-        if: ${{ inputs.tag == 'latest' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.SITE_REPO_DISPATCH_TOKEN }}
-        run: |
-          VERSION="$(node -p "require('./package.json').version")"
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::SITE_REPO_DISPATCH_TOKEN is not set; premiere-pro-mcp.com will pick up v${VERSION} on its next scheduled sync."
-            exit 0
-          fi
-          if gh api --method POST repos/leancoderkavy/premiere-pro-mcp-site/dispatches \
-            -f event_type=package-published \
-            -f "client_payload[version]=${VERSION}" >/dev/null; then
-            echo "Requested a website facts sync for v${VERSION}."
-          else
-            echo "::warning::Website sync dispatch failed; premiere-pro-mcp.com will pick up v${VERSION} on its next scheduled sync."
-          fi

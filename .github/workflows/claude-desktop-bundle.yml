@@ -32,7 +32,7 @@ jobs:
       - run: npm run build:claude
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: premiere-pro-mcp-claude-desktop
+          name: scale-one-lab-mcp-claude-desktop
           path: |
             artifacts/*.mcpb
           if-no-files-found: error

@@ -1,10 +1,10 @@
-# MCP per Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > Questa è una guida introduttiva localizzata. Il [README.md](README.md) inglese rimane la fonte canonica per versioni, numero di strumenti, compatibilità e limiti correnti.
 
-Server MCP locale e indipendente per flussi di lavoro verificabili in Adobe Premiere Pro con Claude, Cursor, Codex e altri client compatibili con MCP. È gratuito, distribuito con licenza MIT e pubblicato su npm esclusivamente come [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp).
+Server MCP locale e indipendente per flussi di lavoro verificabili in Adobe Premiere Pro con Claude, Cursor, Codex e altri client compatibili con MCP. È gratuito, distribuito con licenza MIT e pubblicato su npm esclusivamente come [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp).
 
 Questo progetto non è affiliato né approvato da Adobe Inc.
 
@@ -23,8 +23,8 @@ La presenza di uno strumento nell’elenco non prova il supporto in una specific
 Requisiti: Node.js 20.19 o successivo, Premiere Pro 2020–2026 e un client MCP compatibile.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Riavvia Premiere Pro e configura il client per eseguire:
@@ -32,8 +32,8 @@ Riavvia Premiere Pro e configura il client per eseguire:
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Gli script non sicuri sono disabilitati per impostazione predefinita. La telemet
 
 ## Ulteriori informazioni
 
-[Guida all’installazione](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [Strumenti pubblicati](https://premiere-pro-mcp.com/tools/) · [Risoluzione dei problemi](https://premiere-pro-mcp.com/docs/troubleshooting/) · [Dati di rilascio](https://premiere-pro-mcp.com/facts/) · [Sicurezza](SECURITY.md) · [Contribuire](CONTRIBUTING.md)
+[Guida all’installazione](README.md) · [Strumenti pubblicati](docs/supported-actions.md) · [Risoluzione dei problemi](README.md#troubleshooting) · [Dati di rilascio](docs/release-facts.md) · [Sicurezza](SECURITY.md) · [Contribuire](CONTRIBUTING.md)
 
 ## Licenza
 

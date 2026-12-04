@@ -3,7 +3,7 @@
   "status": "not_run",
   "sourceCommit": "<40-character git SHA>",
   "package": {
-    "name": "premiere-pro-mcp",
+    "name": "@scaleonelab/scale-one-lab-mcp",
     "version": "<version>",
     "connectorBuild": "<fixture-only hash or version>"
   },

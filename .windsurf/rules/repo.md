@@ -2,7 +2,7 @@
 trigger: always_on
 ---
 
-# Premiere Pro MCP
+# Scale One Lab MCP
 
 Read and follow the repository root `AGENTS.md` before editing. It is the canonical map of architecture, commands, ExtendScript rules, UXP vs CEP, verification language, telemetry, and claims.
 

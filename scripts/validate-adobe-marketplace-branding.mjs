@@ -5,8 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const displayName = "MCP for Adobe Premiere Pro";
-const retiredDisplayNames = ["Premiere Pro MCP", "Premiere Pro MCP Bridge", "MCP Bridge"];
+const displayName = "Scale One Lab MCP";
+const retiredDisplayNames = ["MCP for Adobe Premiere Pro", "Premiere Pro MCP", "Premiere Pro MCP Bridge", "MCP Bridge"];
 
 const surfaces = [
   {
@@ -50,12 +50,8 @@ for (const surface of surfaces) {
       errors.push(`${surface.file} is missing required display name evidence: ${required}`);
     }
   }
-  // The README can use the full search phrase without treating its suffix as a display name.
-  const brandingText = surface.file === "README.md"
-    ? source.replaceAll("Adobe Premiere Pro MCP", "")
-    : source;
   for (const retired of retiredDisplayNames) {
-    if (brandingText.includes(retired)) {
+    if (source.includes(retired)) {
       errors.push(`${surface.file} still exposes retired display name: ${retired}`);
     }
   }

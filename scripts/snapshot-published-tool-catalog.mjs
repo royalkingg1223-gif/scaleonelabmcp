@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Records the MCP tool names shipped by a published premiere-pro-mcp npm tarball.
+// Records the MCP tool names shipped by a published scale-one-lab-mcp npm tarball.
 //
 // Plugin launch configurations pin an exact published version, and their bundled
 // skills teach tool names. tests/plugin-launch-pin-capabilities.test.ts compares the
@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const PACKAGE_NAME = "premiere-pro-mcp";
+const PACKAGE_NAME = "@scaleonelab/scale-one-lab-mcp";
 const OUTPUT_PATH = resolve("tests/fixtures/published-tool-catalog.json");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 
@@ -44,7 +44,7 @@ function run(command, args, cwd) {
 const version = process.argv[2] ?? readLatestRelease();
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Invalid version: ${version}`);
 const spec = `${PACKAGE_NAME}@${version}`;
-const workDir = mkdtempSync(join(tmpdir(), "premiere-pro-mcp-published-"));
+const workDir = mkdtempSync(join(tmpdir(), "scale-one-lab-mcp-published-"));
 try {
   const integrity = run(npm, ["view", spec, "dist.integrity"], workDir);
   const gitHead = run(npm, ["view", spec, "gitHead"], workDir);

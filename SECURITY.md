@@ -10,7 +10,7 @@
 
 If you discover a security vulnerability in this project, **please do not open a public GitHub issue**.
 
-Instead, report it by opening a [GitHub Security Advisory](https://github.com/leancoderkavy/premiere-pro-mcp/security/advisories/new) (or contact the maintainer directly via GitHub).
+Instead, report it by opening a [GitHub Security Advisory](https://github.com/royalkingg1223-gif/scale-one-lab-mcp/security/advisories/new) (or contact the maintainer directly via GitHub).
 
 Please include:
 

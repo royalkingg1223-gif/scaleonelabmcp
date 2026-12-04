@@ -1,4 +1,4 @@
-# Premiere Pro MCP Server — API Research & Capability Map
+# Scale One Lab MCP Server - API Research & Capability Map
 
 ## Sources Researched
 
@@ -70,8 +70,8 @@ information.
 
 ### Release completion gate
 
-Publish `premiere-pro-mcp@1.2.0` from `main` with a current npm authenticator OTP, then verify both
-`npm view premiere-pro-mcp version` and the `latest` dist-tag resolve to `1.2.0`.
+Publish `@scaleonelab/scale-one-lab-mcp@1.2.0` from `main` with a current npm authenticator OTP, then verify both
+`npm view @scaleonelab/scale-one-lab-mcp version` and the `latest` dist-tag resolve to `1.2.0`.
 
 ---
 

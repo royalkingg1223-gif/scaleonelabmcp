@@ -15,7 +15,7 @@ describe("CEP connector updater", () => {
 
   it("prefers the signed connector package", () => {
     const release = {
-      html_url: "https://github.com/leancoderkavy/premiere-pro-mcp/releases/tag/v1.4.0",
+      html_url: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/tag/v1.4.0",
       assets: [
         {
           name: "source.zip",
@@ -24,7 +24,7 @@ describe("CEP connector updater", () => {
         {
           name: "MCPBridgeCEP.zxp",
           browser_download_url:
-            "https://github.com/leancoderkavy/premiere-pro-mcp/releases/download/v1.4.0/MCPBridgeCEP.zxp",
+            "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/download/v1.4.0/MCPBridgeCEP.zxp",
         },
       ],
     };
@@ -50,7 +50,7 @@ describe("CEP connector updater", () => {
       "dist-tags": { latest: "v1.14.8" },
     });
 
-    expect(updater.LATEST_PACKAGE_API).toBe("https://registry.npmjs.org/premiere-pro-mcp/latest");
+    expect(updater.LATEST_PACKAGE_API).toBe("https://registry.npmjs.org/@scaleonelab%2Fscale-one-lab-mcp/latest");
     expect(update).toEqual({
       currentVersion: "1.14.7",
       latestVersion: "1.14.8",
@@ -67,15 +67,15 @@ describe("CEP connector updater", () => {
   });
 
   it("creates a detached Windows updater that waits for Premiere instead of closing it", () => {
-    const scriptPath = "C:\\Temp\\premiere-pro-mcp-update-abc.ps1";
-    const statusPath = "C:\\Temp\\premiere-pro-mcp-update-abc.json";
-    const cliPath = "C:\\Users\\editor\\AppData\\Roaming\\npm\\premiere-pro-mcp.cmd";
+    const scriptPath = "C:\\Temp\\scale-one-lab-mcp-update-abc.ps1";
+    const statusPath = "C:\\Temp\\scale-one-lab-mcp-update-abc.json";
+    const cliPath = "C:\\Users\\editor\\AppData\\Roaming\\npm\\scale-one-lab-mcp.cmd";
     const script = updater.buildWindowsGlobalUpdateScript(cliPath, statusPath, scriptPath);
 
     expect(script).toContain("while (Get-Process -Name $premiereProcesses");
     expect(script).toContain("Start-Sleep -Seconds 2");
     expect(script).toContain("Get-Command npm.cmd");
-    expect(script).toContain("& $npmCommand install --global 'premiere-pro-mcp@latest'");
+    expect(script).toContain("& $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'");
     expect(script).toContain("& $cliPath --install-cep");
     expect(script).toContain("premiere-pro-mcp.desktop-update.v1");
     expect(script).not.toContain("Stop-Process");
@@ -97,15 +97,15 @@ describe("CEP connector updater", () => {
       childProcess: { spawn },
       crypto: { randomBytes: () => Buffer.from("abcdef", "hex") },
     };
-    const cliPath = "C:\\Users\\editor\\AppData\\Roaming\\npm\\premiere-pro-mcp.cmd";
+    const cliPath = "C:\\Users\\editor\\AppData\\Roaming\\npm\\scale-one-lab-mcp.cmd";
     const scheduled = updater.scheduleWindowsGlobalUpdate({ cliPath, runtime });
 
-    expect(scheduled.statusPath).toBe("C:\\Temp\\premiere-pro-mcp-update-abcdef.json");
-    expect(writes.get("C:\\Temp\\premiere-pro-mcp-update-abcdef.ps1"))
-      .toContain("& $npmCommand install --global 'premiere-pro-mcp@latest'");
+    expect(scheduled.statusPath).toBe("C:\\Temp\\scale-one-lab-mcp-update-abcdef.json");
+    expect(writes.get("C:\\Temp\\scale-one-lab-mcp-update-abcdef.ps1"))
+      .toContain("& $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'");
     expect(spawn).toHaveBeenCalledWith(
       "powershell.exe",
-      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Temp\\premiere-pro-mcp-update-abcdef.ps1"],
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Temp\\scale-one-lab-mcp-update-abcdef.ps1"],
       { detached: true, windowsHide: true, stdio: "ignore" },
     );
     expect(unref).toHaveBeenCalledOnce();

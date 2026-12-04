@@ -1,4 +1,4 @@
-# Premiere MCP quick start
+# Scale One Lab MCP quick start
 
 This is the maintained English source for the translated quick-start guides.
 Use it with the repository [README](../../README.md), which has the current
@@ -21,24 +21,24 @@ Premiere connector from the current GitHub release. Restart both apps.
 For another MCP client, install the server and then the CEP connector:
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
-Configure the client to run `premiere-pro-mcp`. The full README includes
+Configure the client to run `scale-one-lab-mcp`. The full README includes
 client-specific JSON examples.
 
 <!-- quickstart:section=prove-connection -->
 ## Prove the connection safely
 
 1. Open Premiere, open the copied test project, and open an active sequence.
-2. In Premiere, choose **Window > Extensions > MCP for Adobe Premiere Pro**.
+2. In Premiere, choose **Window > Extensions > Scale One Lab MCP**.
    “Running” means the panel bridge is available; it is not a completed-edit
    claim.
 3. Run the local preflight:
 
    ```bash
-   premiere-pro-mcp --doctor
+   scale-one-lab-mcp --doctor
    ```
 
 4. Ask the AI client: `Run verify_premiere_connection. Make no changes.`
@@ -62,7 +62,7 @@ fixture returns to its previous state.
 Fully quit Premiere first, then remove only this CEP connector:
 
 ```bash
-premiere-pro-mcp --uninstall-cep
+scale-one-lab-mcp --uninstall-cep
 ```
 
 This leaves Adobe's shared debug setting unchanged so other CEP extensions are

@@ -13,8 +13,8 @@ describe("canonical release metadata", () => {
 
   it("aligns every distributable manifest with the canonical version", () => {
     expect(readJson("package.json").version).toBe(release.version);
-    expect(readJson("package.json").description).toContain(
-      `${release.coreTools} core AI video editing tools`,
+    expect(readJson("package.json").description).toBe(
+      "AI-powered Adobe Premiere Pro automation through the Model Context Protocol.",
     );
     const packageLock = readJson("package-lock.json");
     expect(packageLock.version).toBe(release.version);
@@ -39,7 +39,7 @@ describe("canonical release metadata", () => {
       "plugins/premiere-pro/.mcp.json",
       "claude-plugins/premiere-pro/.mcp.json",
     ]) {
-      expect(read(path)).toContain(`premiere-pro-mcp@${publishedVersion}`);
+      expect(read(path)).toContain(`@scaleonelab/scale-one-lab-mcp@${publishedVersion}`);
     }
 
     const cepManifest = read("cep-plugin/CSXS/manifest.xml");
@@ -53,22 +53,25 @@ describe("canonical release metadata", () => {
 
   it("aligns README release and capability claims", () => {
     const readme = read("README.md");
+    const readmeProse = readme.replace(/\s+/g, " ");
     const supportedActions = read("docs/supported-actions.md");
     const publishedVersion = readPublishedVersion();
 
-    expect(readme).toContain(`${release.coreTools} core tools`);
-    expect(readme).toContain(
-      `${release.defaultProfileTools} under the default profile`,
+    expect(readmeProse).toContain(`${release.coreTools} core tools`);
+    expect(readmeProse).toContain(
+      `**${release.defaultProfileTools}** are exposed under the default authority profile`,
     );
-    expect(readme).toContain(
-      `${release.defaultProfileWithUxpTools} with a connected UXP bridge`,
+    expect(readmeProse).toContain(
+      `**${release.defaultProfileWithUxpTools}** tools with a connected UXP bridge`,
     );
-    expect(readme).toContain(`${release.uxpAdditionalTools} capability-gated tools`);
-    expect(readme).toContain(`The published v${publishedVersion} npm artifact`);
-    expect(readme).toContain(`registers ${release.coreTools} tools, filtered by authority profile`);
-    // Website facts are synced from the published npm tarball by the separate
-    // site repository; the README links to them instead of restating provenance.
-    expect(readme).toContain("https://premiere-pro-mcp.com/facts/");
+    expect(readmeProse).toContain(`${release.uxpAdditionalTools} capability-gated tools`);
+    expect(readme).toContain(
+      `Version ${publishedVersion} is prepared for the initial Scale One Lab MCP publication`,
+    );
+    expect(readme).toContain(`registers **${release.coreTools} core tools**`);
+    // Publication status is never inferred from repository files. The README
+    // links to the source-derived release facts instead of a live site.
+    expect(readme).toContain("docs/release-facts.md");
     expect(supportedActions).toContain(
       `| Registered core actions | ${release.coreTools} |`,
     );
@@ -99,7 +102,7 @@ describe("canonical release metadata", () => {
 
   it("keeps the generated public product manifest aligned with current release metadata", () => {
     const manifest = readJson("public-product-manifest.json");
-    expect(manifest.schemaVersion).toBe("premiere-pro-mcp.public-product.v1");
+    expect(manifest.schemaVersion).toBe("scale-one-lab-mcp.public-product.v1");
     expect(manifest.product.version).toBe(release.version);
     expect(manifest.product.mcpName).toBe(readJson("package.json").mcpName);
     expect(manifest.capabilitySurface).toMatchObject({

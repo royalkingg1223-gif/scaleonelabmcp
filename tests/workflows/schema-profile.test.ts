@@ -13,7 +13,7 @@ describe("schema profile", () => {
   });
 
   it("rejects an unknown profile at startup", () => {
-    expect(() => resolveSchemaProfile("tiny", "explicit")).toThrow(/Unknown Premiere MCP schema profile "tiny"/);
+    expect(() => resolveSchemaProfile("tiny", "explicit")).toThrow(/Unknown Scale One Lab MCP schema profile "tiny"/);
   });
 
   it("names the session guard tool", () => {

@@ -1,13 +1,13 @@
 {
-  "name": "premiere-pro-mcp",
-  "mcpName": "io.github.leancoderkavy/premiere-pro",
+  "name": "@scaleonelab/scale-one-lab-mcp",
+  "mcpName": "com.scaleonelab/premiere-pro",
   "version": "1.32.0",
-  "description": "MCP server for Adobe Premiere Pro with 453 core AI video editing tools, a guarded After Effects MOGRT studio, and a capability-aware UXP bridge for supported Premiere workflows.",
+  "description": "AI-powered Adobe Premiere Pro automation through the Model Context Protocol.",
   "main": "dist/index.js",
   "types": "./dist/index.d.ts",
   "type": "module",
   "bin": {
-    "premiere-pro-mcp": "dist/index.js"
+    "scale-one-lab-mcp": "dist/index.js"
   },
   "files": [
     "dist/**/*.js",
@@ -171,17 +171,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leancoderkavy/premiere-pro-mcp.git"
+    "url": "git+https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git"
   },
-  "homepage": "https://premiere-pro-mcp.com/",
+  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
   "bugs": {
-    "url": "https://github.com/leancoderkavy/premiere-pro-mcp/issues"
+    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues"
   },
-  "funding": {
-    "type": "buymeacoffee",
-    "url": "https://buymeacoffee.com/leancoderkavy"
-  },
-  "author": "MCP for Adobe Premiere Pro contributors",
+  "author": "Scale One Lab",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -206,7 +202,8 @@
     "creative-cloud",
     "premiere-pro-plugin",
     "claude-code",
-    "premiere-pro-mcp",
+    "scale-one-lab-mcp",
+    "scale-one-lab",
     "adobe-premiere-mcp",
     "premiere-mcp",
     "video-editing-mcp",

@@ -33,7 +33,7 @@ export function resolveSchemaProfile(
   const normalized = value.trim().toLowerCase();
   if (!(SCHEMA_PROFILE_NAMES as readonly string[]).includes(normalized)) {
     throw new Error(
-      `Unknown Premiere MCP schema profile "${value.trim()}". PREMIERE_MCP_SCHEMA_PROFILE must be one of: ${SCHEMA_PROFILE_NAMES.join(", ")}.`,
+      `Unknown Scale One Lab MCP schema profile "${value.trim()}". PREMIERE_MCP_SCHEMA_PROFILE must be one of: ${SCHEMA_PROFILE_NAMES.join(", ")}.`,
     );
   }
   const profile = normalized as SchemaProfileName;

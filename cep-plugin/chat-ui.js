@@ -656,7 +656,7 @@ const handlers = {
   },
   clear: () => { hideQuoteOption(); clearInterval(workingTimer); workingEl = null; $("timeline").innerHTML = ""; $("timeline").hidden = true; $("empty").hidden = false; $("latestBtn").hidden = true; followLatest = true; currentLog = null; pendingNarration = null; toolEls.clear(); },
 };
-// ---------------------------------------------------------------- Premiere MCP settings
+// ---------------------------------------------------------- Scale One Lab MCP settings
 function renderMcp() {
   if (!state.mcp) return;
   $("mcpServerHelp").textContent = "Now using: " + state.mcp.description;

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Rebranded the distribution as Scale One Lab MCP with npm package `@scaleonelab/scale-one-lab-mcp`, CLI `scale-one-lab-mcp`, and MCP identity `com.scaleonelab/premiere-pro`. Adobe CEP/UXP/AE extension IDs, bridge protocols, environment variables, most schema versions, and local data paths remain unchanged for compatibility.
+
 ## [1.32.0] - 2026-12-01
 
 ### Added

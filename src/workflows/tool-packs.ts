@@ -239,7 +239,7 @@ function parseToolPackNames(value: string): WorkflowToolPackName[] {
     }
     if (!PACK_BY_NAME.has(name as WorkflowToolPackName)) {
       throw new Error(
-        `Unknown Premiere MCP tool pack: ${name}. Available packs: full, ${WORKFLOW_TOOL_PACK_NAMES.join(", ")}`,
+        `Unknown Scale One Lab MCP tool pack: ${name}. Available packs: full, ${WORKFLOW_TOOL_PACK_NAMES.join(", ")}`,
       );
     }
     selected.add(name as WorkflowToolPackName);

@@ -40,7 +40,7 @@ describe("coding-agent instruction stubs", () => {
 
   it("pins client CEP install commands to the published package", () => {
     const version = readPublishedVersion();
-    const pin = `npx -y premiere-pro-mcp@${version} --install-cep`;
+    const pin = `npx -y @scaleonelab/scale-one-lab-mcp@${version} --install-cep`;
     for (const path of [
       "plugins/premiere-pro/skills/edit-premiere-project/SKILL.md",
       "claude-plugins/premiere-pro/skills/edit-premiere-project/SKILL.md",
@@ -48,6 +48,6 @@ describe("coding-agent instruction stubs", () => {
     ]) {
       expect(read(path), path).toContain(pin);
     }
-    expect(read("README.md")).toContain(`premiere-pro-mcp@${version}`);
+    expect(read("README.md")).toContain(`@scaleonelab/scale-one-lab-mcp@${version}`);
   });
 });

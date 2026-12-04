@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.leancoderkavy/premiere-pro",
-  "title": "MCP for Adobe Premiere Pro",
-  "description": "Local-first MCP for supported Adobe Premiere Pro workflows; start with a read-only connection check.",
+  "name": "com.scaleonelab/premiere-pro",
+  "title": "Scale One Lab MCP",
+  "description": "AI-powered Adobe Premiere Pro automation through the Model Context Protocol.",
   "repository": {
-    "url": "https://github.com/leancoderkavy/premiere-pro-mcp",
+    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
     "source": "github"
   },
   "version": "1.32.0",
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "premiere-pro-mcp",
+      "identifier": "@scaleonelab/scale-one-lab-mcp",
       "version": "1.32.0",
       "transport": {
         "type": "stdio"

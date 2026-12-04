@@ -2,7 +2,7 @@
 
 - **Status:** Active planning roadmap
 - **Updated:** 2026-09-04
-- **Current baseline:** `premiere-pro-mcp@1.14.7`
+- **Current baseline:** `@scaleonelab/scale-one-lab-mcp@1.32.0`
 
 ## Purpose
 

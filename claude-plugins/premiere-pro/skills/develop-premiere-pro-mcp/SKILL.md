@@ -1,9 +1,9 @@
 ---
 name: develop-premiere-pro-mcp
-description: Develop, debug, test, review, document, and release the premiere-pro-mcp repository. Use when changing MCP tools, schemas, server registration, CEP or UXP bridges, generated ExtendScript, authority profiles, packaging, release metadata, or compatibility claims in this repo.
+description: Develop, debug, test, review, document, and release the scale-one-lab-mcp repository. Use when changing MCP tools, schemas, server registration, CEP or UXP bridges, generated ExtendScript, authority profiles, packaging, release metadata, or compatibility claims in this repo.
 ---
 
-# Develop Premiere Pro MCP
+# Develop Scale One Lab MCP
 
 Make focused, evidence-backed changes to this TypeScript MCP server. Preserve unrelated
 worktree changes and distinguish automated verification from behavior proven in a live
@@ -80,8 +80,8 @@ Premiere Pro host.
 - After an npm release is verified, update the README `### Latest release:` heading, README
   install commands, both plugin `.mcp.json` pins, and both `edit-premiere-project` skill pins
   together; `tests/release-metadata.test.ts` and `tests/codex-plugin.test.ts` guard them.
-- The website lives in `leancoderkavy/premiere-pro-mcp-site` and syncs published npm facts
-  automatically. Do not edit site facts from this repository.
+- This repository has no separate website; product facts live in `README.md`,
+  `docs/release-facts.md`, and the published npm tarball. Do not invent site facts.
 - Verify the exact commit, checks, registry artifact, release assets, deployment health,
   and host state separately when the task includes those outcomes.
 - Never claim a commit, push, merge, publication, deployment, or live Premiere result

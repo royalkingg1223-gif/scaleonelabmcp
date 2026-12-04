@@ -34,7 +34,7 @@ describe("workflow tool packs", () => {
 
   it("rejects ambiguous or unknown configuration", () => {
     expect(() => resolveToolPacks("full,inspection", "explicit")).toThrow(/cannot combine/i);
-    expect(() => resolveToolPacks("unknown", "explicit")).toThrow(/Unknown Premiere MCP tool pack/i);
+    expect(() => resolveToolPacks("unknown", "explicit")).toThrow(/Unknown Scale One Lab MCP tool pack/i);
     expect(() => resolveToolPacks(",", "explicit")).toThrow(/must select full or at least one pack/i);
   });
 

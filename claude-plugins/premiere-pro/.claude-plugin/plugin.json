@@ -1,17 +1,17 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "premiere-pro",
-  "displayName": "Premiere Pro MCP",
+  "displayName": "Scale One Lab MCP",
   "version": "1.32.0",
   "description": "Inspect, edit, verify, and export local Adobe Premiere Pro projects through MCP.",
   "author": {
-    "name": "Premiere Pro MCP contributors",
-    "url": "https://github.com/leancoderkavy/premiere-pro-mcp"
+    "name": "Scale One Lab",
+    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp"
   },
-  "homepage": "https://premiere-pro-mcp.com/",
-  "repository": "https://github.com/leancoderkavy/premiere-pro-mcp",
+  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+  "repository": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
   "license": "MIT",
-  "keywords": ["premiere-pro", "video-editing", "mcp", "timeline", "export"],
+  "keywords": ["scale-one-lab", "premiere-pro", "video-editing", "mcp", "timeline", "export"],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"
 }

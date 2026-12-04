@@ -1,4 +1,4 @@
 interface:
-  display_name: "Develop Premiere Pro MCP"
-  short_description: "Build and verify this Premiere MCP safely"
+  display_name: "Develop Scale One Lab MCP"
+  short_description: "Build and verify Scale One Lab MCP safely"
   default_prompt: "Use $develop-premiere-pro-mcp to implement and verify this repository change safely."

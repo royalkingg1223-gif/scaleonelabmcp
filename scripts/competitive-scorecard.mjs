@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const projects = [
-  { role: "ours", repository: "leancoderkavy/premiere-pro-mcp", package: "premiere-pro-mcp" },
+  { role: "ours", repository: "royalkingg1223-gif/scale-one-lab-mcp", package: "@scaleonelab/scale-one-lab-mcp" },
   { role: "comparison", repository: "hetpatel-11/Adobe_Premiere_Pro_MCP", package: "adobe-premiere-pro-mcp" },
 ];
 const githubSearchQuery = "premiere pro mcp";
@@ -18,7 +18,7 @@ const date = (value) => {
 async function readPublicJson(url, fetcher) {
   try {
     const response = await fetcher(url, {
-      headers: { Accept: "application/json", "User-Agent": "premiere-pro-mcp-competitive-scorecard" },
+      headers: { Accept: "application/json", "User-Agent": "scale-one-lab-mcp-competitive-scorecard" },
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) return { state: "unavailable", reason: `http_${response.status}`, source: url, data: null };
@@ -82,7 +82,7 @@ export async function collectCompetitiveScorecard({ fetcher = fetch, now = () =>
     ours.npm.start !== null && ours.npm.end !== null && ours.npm.start <= ours.npm.end &&
     ours.npm.start === comparison.npm.start && ours.npm.end === comparison.npm.end;
   return {
-    schemaVersion: "premiere-pro-mcp.competitive-scorecard.v1",
+    schemaVersion: "scale-one-lab-mcp.competitive-scorecard.v1",
     observedAt: now().toISOString(),
     projects: rows,
     comparison: {

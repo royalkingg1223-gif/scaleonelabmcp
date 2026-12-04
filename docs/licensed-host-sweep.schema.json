@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://premiere-pro-mcp.com/schemas/licensed-host-sweep.v1.json",
-  "title": "Premiere MCP licensed-host sweep report",
+  "title": "Scale One Lab MCP licensed-host sweep report",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "sourceCommit", "host", "fixture", "sweep", "cases"],

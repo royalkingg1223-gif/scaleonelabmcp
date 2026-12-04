@@ -1,10 +1,10 @@
-# Adobe Premiere Pro के लिए MCP
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > यह स्थानीयकृत आरंभिक मार्गदर्शिका है। संस्करण, टूल संख्या, संगतता और मौजूदा सीमाओं के लिए अंग्रेज़ी [README.md](README.md) आधिकारिक स्रोत है।
 
-Claude, Cursor, Codex और अन्य MCP-संगत क्लाइंट के साथ Adobe Premiere Pro में समीक्षा योग्य वर्कफ़्लो के लिए स्वतंत्र, स्थानीय MCP सर्वर। यह मुफ़्त है, MIT लाइसेंस के अंतर्गत है और npm पर केवल [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp) नाम से प्रकाशित है।
+Claude, Cursor, Codex और अन्य MCP-संगत क्लाइंट के साथ Adobe Premiere Pro में समीक्षा योग्य वर्कफ़्लो के लिए स्वतंत्र, स्थानीय MCP सर्वर। यह मुफ़्त है, MIT लाइसेंस के अंतर्गत है और npm पर केवल [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp) नाम से प्रकाशित है।
 
 यह प्रोजेक्ट Adobe Inc. से संबद्ध या उसके द्वारा समर्थित नहीं है।
 
@@ -23,8 +23,8 @@ Claude, Cursor, Codex और अन्य MCP-संगत क्लाइंट
 आवश्यकताएँ: Node.js 20.19 या नया, Premiere Pro 2020–2026 और संगत MCP क्लाइंट।
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Premiere Pro को पुनः शुरू करें और क्लाइंट को यह चलाने के लिए कॉन्फ़िगर करें:
@@ -32,8 +32,8 @@ Premiere Pro को पुनः शुरू करें और क्ला�
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Premiere Pro को पुनः शुरू करें और क्ला�
 
 ## अधिक जानकारी
 
-[सेटअप गाइड](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [प्रकाशित टूल](https://premiere-pro-mcp.com/tools/) · [समस्या निवारण](https://premiere-pro-mcp.com/docs/troubleshooting/) · [रिलीज़ तथ्य](https://premiere-pro-mcp.com/facts/) · [सुरक्षा](SECURITY.md) · [योगदान](CONTRIBUTING.md)
+[सेटअप गाइड](README.md) · [प्रकाशित टूल](docs/supported-actions.md) · [समस्या निवारण](README.md#troubleshooting) · [रिलीज़ तथ्य](docs/release-facts.md) · [सुरक्षा](SECURITY.md) · [योगदान](CONTRIBUTING.md)
 
 ## लाइसेंस
 

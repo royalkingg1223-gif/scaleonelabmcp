@@ -3,15 +3,15 @@
 Canonical instructions for any IDE or coding agent working in this repository.
 Cursor, GitHub Copilot, Codex, Claude Code, Gemini CLI, Windsurf, and similar tools should start here.
 
-This is **not** the product website LLM crawl file. That file is <https://premiere-pro-mcp.com/llms.txt>, generated in the separate website repository.
+This is **not** the product website LLM crawl file. Product documentation lives in `docs/` and the root `README.md`.
 
 Adapter stubs (`CLAUDE.md`, `GEMINI.md`, `CONVENTIONS.md`, `.github/copilot-instructions.md`, `.cursor/rules/`, `.windsurf/rules/`, `.clinerules`, `.continue/rules/`, `.junie/guidelines.md`) point here. Keep those stubs thin; put durable guidance in this file or in a focused Cursor/Copilot path rule. Optional Cursor rule `.cursor/rules/jev-surfaces.mdc` scores CEP / UXP / claims file candidates. It is not a TypeSafe Jev sidecar protocol; do not add one here.
 
 ## What this repository is
 
-Independent TypeScript [MCP](https://modelcontextprotocol.io) server that gives a compatible AI client structured control over supported **Adobe Premiere Pro** workflows. Display name: MCP for Adobe Premiere Pro. npm package: `premiere-pro-mcp`. MCP server name: `io.github.leancoderkavy/premiere-pro`.
+Independent TypeScript [MCP](https://modelcontextprotocol.io) server that gives a compatible AI client structured control over supported **Adobe Premiere Pro** workflows. Display name: Scale One Lab MCP. npm package: `@scaleonelab/scale-one-lab-mcp`. MCP server name: `com.scaleonelab/premiere-pro`.
 
-It is not affiliated with Adobe. The only npm package published from this repo is `premiere-pro-mcp`.
+It is not affiliated with Adobe. The only npm package published from this repo is `@scaleonelab/scale-one-lab-mcp`.
 
 Production path: local Node.js MCP server (stdio) talking to a **CEP** panel inside Premiere through private file-based IPC (`.jsx` command files and `.json` responses). **UXP** is a capability-aware preview backend for Premiere 25.6+ documented APIs. A failed UXP mutation must never be silently retried through CEP or the undocumented QE DOM.
 
@@ -30,7 +30,7 @@ Read only what the task needs. Current source and release metadata beat dated sn
 | API research (dated; not live counts) | `RESEARCH.md` |
 | Registered tool catalog | `docs/supported-actions.md` (generated) |
 | Product claims governance | `docs/claims-registry.md`, `docs/claims-registry.json` |
-| Published-package facts | npm tarball, synced by [`leancoderkavy/premiere-pro-mcp-site`](https://github.com/leancoderkavy/premiere-pro-mcp-site) to <https://premiere-pro-mcp.com/facts/> |
+| Published-package facts | npm tarball and `public-product-manifest.json`; source checkout facts live in `release-metadata.json` |
 | Development source metadata | `release-metadata.json` |
 | Release titles, tags, and versions | `docs/release-conventions.md` |
 | MCP runtime instructions for clients | `src/workflows/agent-instructions.ts` |
@@ -38,7 +38,7 @@ Read only what the task needs. Current source and release metadata beat dated sn
 | UXP 26.3 coverage | `docs/adobe-uxp-26.3-coverage.md` |
 | Claude Code develop skill | `claude-plugins/premiere-pro/skills/develop-premiere-pro-mcp/SKILL.md` |
 
-Do not mix published-package counts with development-source counts. `docs/supported-actions.md` is the source catalog; the published npm artifact is what the website reports. In this repo the README `### Latest release:` heading anchors client version pins. A listed tool is not proof that a particular Premiere host supports it.
+Do not mix published-package counts with development-source counts. `docs/supported-actions.md` is the source catalog; the published npm artifact is what clients receive. In this repo the README `### Latest release:` heading anchors client version pins. A listed tool is not proof that a particular Premiere host supports it.
 
 ## Architecture
 
@@ -165,7 +165,7 @@ Reuse existing helpers and module patterns. Do not rewrite unrelated files or bu
 
 ## Website
 
-The marketing site (`premiere-pro-mcp.com`) lives in [`leancoderkavy/premiere-pro-mcp-site`](https://github.com/leancoderkavy/premiere-pro-mcp-site). It syncs published npm facts automatically (every 6 hours, or sooner when `npm-publish.yml` sends a `package-published` dispatch), so a release here needs no website change. This repo only serves the operator-managed MCP endpoint on `premiere-pro-mcp.fly.dev`; non-MCP paths there redirect to the site. Qualify README and docs claims per `docs/claims-registry.md`.
+This repository has no separate marketing website and no hosted deployment target. The local stdio server is the product. The HTTP `/mcp` endpoint is an operator-managed transport for self-hosting. Qualify README and docs claims per `docs/claims-registry.md`.
 
 ## What not to touch casually
 

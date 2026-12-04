@@ -1,10 +1,10 @@
-# MCP لبرنامج Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > هذا دليل بدء مترجم. يظل ملف [README.md](README.md) الإنجليزي المصدر المعتمد للإصدارات وعدد الأدوات والتوافق والقيود الحالية.
 
-خادم MCP محلي ومستقل لسير عمل قابل للمراجعة في Adobe Premiere Pro مع Claude وCursor وCodex والعملاء الآخرين المتوافقين مع MCP. المشروع مجاني ومرخّص بموجب MIT ومنشور على npm باسم [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp) فقط.
+خادم MCP محلي ومستقل لسير عمل قابل للمراجعة في Adobe Premiere Pro مع Claude وCursor وCodex والعملاء الآخرين المتوافقين مع MCP. المشروع مجاني ومرخّص بموجب MIT ومنشور على npm باسم [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp) فقط.
 
 هذا المشروع غير تابع لشركة Adobe Inc. وغير معتمد منها.
 
@@ -23,8 +23,8 @@
 المتطلبات: Node.js 20.19 أو أحدث، وPremiere Pro 2020–2026، وعميل MCP متوافق.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 أعد تشغيل Premiere Pro واضبط العميل لتشغيل:
@@ -32,8 +32,8 @@ premiere-pro-mcp --install-cep
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ premiere-pro-mcp --install-cep
 
 ## مزيد من المعلومات
 
-[دليل التثبيت](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [الأدوات المنشورة](https://premiere-pro-mcp.com/tools/) · [حل المشكلات](https://premiere-pro-mcp.com/docs/troubleshooting/) · [حقائق الإصدار](https://premiere-pro-mcp.com/facts/) · [الأمان](SECURITY.md) · [المساهمة](CONTRIBUTING.md)
+[دليل التثبيت](README.md) · [الأدوات المنشورة](docs/supported-actions.md) · [حل المشكلات](README.md#troubleshooting) · [حقائق الإصدار](docs/release-facts.md) · [الأمان](SECURITY.md) · [المساهمة](CONTRIBUTING.md)
 
 ## الترخيص
 

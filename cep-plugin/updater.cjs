@@ -8,15 +8,16 @@
   "use strict";
 
   var CURRENT_VERSION = "1.32.0";
-  var PACKAGE_NAME = "premiere-pro-mcp";
-  var LATEST_PACKAGE_API = "https://registry.npmjs.org/" + PACKAGE_NAME + "/latest";
+  var PACKAGE_NAME = "@scaleonelab/scale-one-lab-mcp";
+  var PACKAGE_REGISTRY_PATH = "@scaleonelab%2Fscale-one-lab-mcp";
+  var LATEST_PACKAGE_API = "https://registry.npmjs.org/" + PACKAGE_REGISTRY_PATH + "/latest";
   // The /latest endpoint serves only full JSON: it answers HTTP 406 to the abbreviated
   // "application/vnd.npm.install-v1+json" type that the full packument accepts.
   var LATEST_PACKAGE_ACCEPT = "application/json";
   var LATEST_RELEASE_API =
-    "https://api.github.com/repos/leancoderkavy/premiere-pro-mcp/releases/latest";
+    "https://api.github.com/repos/royalkingg1223-gif/scale-one-lab-mcp/releases/latest";
   var RELEASES_URL =
-    "https://github.com/leancoderkavy/premiere-pro-mcp/releases/latest";
+    "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/latest";
 
   function normalizeVersion(value) {
     return String(value || "")
@@ -126,10 +127,10 @@
       "  while (Get-Process -Name $premiereProcesses -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 2 }",
       "  Write-UpdateStatus 'updating'",
       "  $npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source",
-      "  & $npmCommand install --global 'premiere-pro-mcp@latest'",
-      "  if ($LASTEXITCODE -ne 0) { throw 'npm could not install the latest Premiere MCP package.' }",
+      "  & $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'",
+      "  if ($LASTEXITCODE -ne 0) { throw 'npm could not install the latest Scale One Lab MCP package.' }",
       "  & $cliPath --install-cep",
-      "  if ($LASTEXITCODE -ne 0) { throw 'The refreshed Premiere MCP package could not install its connector.' }",
+      "  if ($LASTEXITCODE -ne 0) { throw 'The refreshed Scale One Lab MCP package could not install its connector.' }",
       "  Write-UpdateStatus 'complete'",
       "} catch {",
       "  Write-UpdateStatus 'failed'",
@@ -154,10 +155,10 @@
 
     var cliPath = String(options.cliPath || "");
     if (!cliPath || typeof path.isAbsolute !== "function" || !path.isAbsolute(cliPath)) {
-      throw new Error("The per-user Premiere MCP command could not be resolved.");
+      throw new Error("The per-user Scale One Lab MCP command could not be resolved.");
     }
     if (typeof fs.existsSync === "function" && !fs.existsSync(cliPath)) {
-      throw new Error("The per-user Premiere MCP command is not installed.");
+      throw new Error("The per-user Scale One Lab MCP command is not installed.");
     }
 
     var updateDirectory = String(options.updateDirectory || os.tmpdir());
@@ -167,8 +168,8 @@
     if (typeof fs.mkdirSync === "function") fs.mkdirSync(updateDirectory, { recursive: true, mode: 0o700 });
 
     var suffix = randomSuffix(runtime);
-    var statusPath = path.join(updateDirectory, "premiere-pro-mcp-update-" + suffix + ".json");
-    var scriptPath = path.join(updateDirectory, "premiere-pro-mcp-update-" + suffix + ".ps1");
+    var statusPath = path.join(updateDirectory, "scale-one-lab-mcp-update-" + suffix + ".json");
+    var scriptPath = path.join(updateDirectory, "scale-one-lab-mcp-update-" + suffix + ".ps1");
     var script = buildWindowsGlobalUpdateScript(cliPath, statusPath, scriptPath);
     fs.writeFileSync(scriptPath, script, { encoding: "utf8", mode: 0o600, flag: "wx" });
 

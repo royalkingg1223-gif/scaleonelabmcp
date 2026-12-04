@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Do not attach footage, project files, private prompts, tokens, or full local paths. Run `premiere-pro-mcp --doctor` and the read-only `verify_premiere_connection` prompt first.
+        Do not attach footage, project files, private prompts, tokens, or full local paths. Run `scale-one-lab-mcp --doctor` and the read-only `verify_premiere_connection` prompt first.
   - type: dropdown
     id: operating-system
     attributes:

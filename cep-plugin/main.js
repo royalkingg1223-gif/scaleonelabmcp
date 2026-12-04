@@ -1,4 +1,4 @@
-/* MCP for Adobe Premiere Pro - CEP Plugin Main Script
+/* Scale One Lab MCP - CEP Plugin Main Script
  * Polls a temp directory for command files (.jsx), executes them
  * in Premiere Pro's ExtendScript engine, and writes results back. */
 
@@ -139,8 +139,8 @@ function getPerUserGlobalInstall() {
     var appData = nodeProcess && nodeProcess.env && nodeProcess.env.APPDATA;
     if (typeof appData !== "string" || !appData.trim()) return null;
     var npmDirectory = path.resolve(appData, "npm");
-    var commandPath = path.resolve(npmDirectory, "premiere-pro-mcp.cmd");
-    var packagePath = path.resolve(npmDirectory, "node_modules", "premiere-pro-mcp", "package.json");
+    var commandPath = path.resolve(npmDirectory, "scale-one-lab-mcp.cmd");
+    var packagePath = path.resolve(npmDirectory, "node_modules", "@scaleonelab", "scale-one-lab-mcp", "package.json");
     var relative = path.relative(npmDirectory, commandPath);
     var packageRelative = path.relative(npmDirectory, packagePath);
     if (
@@ -641,7 +641,7 @@ function checkForUpdates() {
     {
       headers: {
         Accept: MCPBridgeUpdater.LATEST_PACKAGE_ACCEPT,
-        "User-Agent": "premiere-pro-mcp-connector/" + MCPBridgeUpdater.CURRENT_VERSION,
+        "User-Agent": "scale-one-lab-mcp-connector/" + MCPBridgeUpdater.CURRENT_VERSION,
       },
     },
     function (response) {
@@ -754,7 +754,7 @@ function handleUpdateClick() {
   }
 
   var confirmation =
-    "Update Premiere MCP to " + latestUpdate.version + " after Premiere Pro fully closes?\n\n" +
+    "Update Scale One Lab MCP to " + latestUpdate.version + " after Premiere Pro fully closes?\n\n" +
     "This updates only the per-user global MCP server and its connector. " +
     "It does not change your projects or MCP client configuration, and it will not force Premiere to close.";
   if (typeof window.confirm === "function" && !window.confirm(confirmation)) return;
@@ -798,7 +798,7 @@ function handleUpdateClick() {
     }
   } catch (e) {}
 
-  log("MCP for Adobe Premiere Pro CEP connector loaded");
+  log("Scale One Lab MCP CEP connector loaded");
   setStatus("waiting", "Ready — click Start Bridge");
 
   // Always auto-start. The headless instance (StartOn ApplicationActivate) has no

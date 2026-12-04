@@ -1,6 +1,6 @@
 # GPT-6 Sol and GPT-6 Luna workflows
 
-Premiere Pro MCP gives GPT-6 Sol and GPT-6 Luna access to Premiere through
+Scale One Lab MCP gives GPT-6 Sol and GPT-6 Luna access to Premiere through
 structured tools, local evidence, and reviewed edit workflows. Model selection
 belongs to the client: start Codex with `codex --model gpt-6-sol` or
 `codex --model gpt-6-luna` after installing the

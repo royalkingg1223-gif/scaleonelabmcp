@@ -52,7 +52,7 @@ export async function fetchLatestNpmVersion(packageName: string): Promise<string
     const request = https.get(url, {
       headers: {
         Accept: "application/vnd.npm.install-v1+json",
-        "User-Agent": "premiere-pro-mcp-update-check",
+        "User-Agent": "scale-one-lab-mcp-update-check",
       },
     }, (response) => {
       if (response.statusCode !== 200) {

@@ -201,7 +201,7 @@ const debugEnabled = /^(1|true|yes|on|debug)$/i.test(
 
 function debugLog(message: string): void {
   if (debugEnabled) {
-    console.error(`[premiere-pro-mcp] ${message}`);
+    console.error(`[scale-one-lab-mcp] ${message}`);
   }
 }
 
@@ -600,7 +600,7 @@ export function createServer(
   ));
   const server = new McpServer(
     {
-      name: "premiere-pro-mcp",
+      name: "scale-one-lab-mcp",
       version: SERVER_VERSION,
     },
     {
@@ -613,7 +613,7 @@ export function createServer(
       },
       capabilities: {
         extensions: {
-          "io.github.leancoderkavy/premiere-pro": {
+          "com.scaleonelab/premiere-pro": {
             protocolRevision: "2026-07-28",
             dualEra: true,
             transports: ["stdio", "streamable-http"],

@@ -1,4 +1,4 @@
-# Premiere MCP クイックスタート
+# Scale One Lab MCP クイックスタート
 
 これは[英語版](en.md)を元にした機械支援翻訳のドラフトです。コミュニティによる
 レビューを歓迎します。現在のダウンロードリンクと対応バージョンについては
@@ -22,24 +22,24 @@ Premiere コネクターをインストールしてください。両方のア�
 他の MCP クライアントでは、サーバーの後に CEP コネクターをインストールします。
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
-クライアントには `premiere-pro-mcp` を実行するよう設定します。クライアント別の JSON
+クライアントには `scale-one-lab-mcp` を実行するよう設定します。クライアント別の JSON
 例は完全版 README にあります。
 
 <!-- quickstart:section=prove-connection -->
 ## 安全に接続を確認する
 
 1. Premiere を開き、コピーしたテストプロジェクトとアクティブなシーケンスを開きます。
-2. Premiere で **Window > Extensions > MCP for Adobe Premiere Pro** を選びます。
+2. Premiere で **Window > Extensions > Scale One Lab MCP** を選びます。
    “Running” はパネルブリッジが利用可能であることを示すだけで、編集完了の主張では
    ありません。
 3. ローカルの事前確認を実行します。
 
    ```bash
-   premiere-pro-mcp --doctor
+   scale-one-lab-mcp --doctor
    ```
 
 4. AI クライアントに次のよう依頼します: `Run verify_premiere_connection. Make no changes.`
@@ -62,7 +62,7 @@ premiere-pro-mcp --install-cep
 最初に Premiere を完全に終了してから、この CEP コネクターだけを削除します。
 
 ```bash
-premiere-pro-mcp --uninstall-cep
+scale-one-lab-mcp --uninstall-cep
 ```
 
 他の CEP 拡張機能を妨げないよう、Adobe の共有デバッグ設定は変更しません。不要になった

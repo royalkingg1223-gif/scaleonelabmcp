@@ -2,8 +2,8 @@
 
 The `--print-client-config` helper is included in v1.15.1 and later.
 
-The `premiere-pro-mcp` and `adobe-premiere-pro-mcp` npm packages belong to separate
-repositories, but both declare a `premiere-pro-mcp` command. A command name alone
+The `@scaleonelab/scale-one-lab-mcp` and `adobe-premiere-pro-mcp` npm packages belong to separate
+repositories, but both declare a `scale-one-lab-mcp` command. A command name alone
 does not identify its package. This helper prints a client entry that invokes the
 current Node executable and this copy's server file by absolute path.
 
@@ -25,9 +25,9 @@ contact Premiere, start an MCP session, or copy environment variables.
 | `claude` | The `mcpServers` object in Claude Desktop's developer configuration; the same shape can be used for Claude Code's local MCP JSON configuration |
 | `cursor` | The `mcpServers` object in Cursor's local MCP configuration |
 | `vscode` | The `servers` object in the local user MCP configuration opened with **MCP: Open User Configuration** |
-| `codex` | A single `[mcp_servers.premiere-pro-leancoderkavy]` table in your local Codex configuration |
+| `codex` | A single `[mcp_servers.scale-one-lab-mcp]` table in your local Codex configuration |
 
-Merge the entry named `premiere-pro-leancoderkavy` into existing configuration.
+Merge the entry named `scale-one-lab-mcp` into existing configuration.
 Preserve other entries and settings; do not replace the whole file or create a
 duplicate TOML table. Disable the previous entry for this Premiere connection
 before starting the replacement, so only one server and matching connector are

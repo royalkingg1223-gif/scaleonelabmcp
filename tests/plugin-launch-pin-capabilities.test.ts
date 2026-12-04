@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readPublishedVersion } from "./helpers/published-version.js";
+import { compareSemver, readPublishedVersion } from "./helpers/published-version.js";
 
 /**
  * Plugin launch configurations run an exact published npm version, while their
@@ -42,9 +42,9 @@ const distributions = [
 function launchPin(dir: string): string {
   const mcp = readJson(`${dir}/.mcp.json`);
   const args: string[] = mcp.mcpServers["premiere-pro"].args;
-  const specs = args.filter((arg) => arg.startsWith("premiere-pro-mcp@"));
-  expect(specs, `${dir}/.mcp.json must pin exactly one premiere-pro-mcp version`).toHaveLength(1);
-  const version = specs[0].slice("premiere-pro-mcp@".length);
+  const specs = args.filter((arg) => arg.startsWith("@scaleonelab/scale-one-lab-mcp@"));
+  expect(specs, `${dir}/.mcp.json must pin exactly one scale-one-lab-mcp version`).toHaveLength(1);
+  const version = specs[0].slice("@scaleonelab/scale-one-lab-mcp@".length);
   expect(version, `${dir}/.mcp.json must pin an exact SemVer`).toMatch(/^\d+\.\d+\.\d+$/);
   return version;
 }
@@ -58,9 +58,13 @@ function taughtTools(skill: string, known: ReadonlySet<string> = new Set([...sou
 }
 
 describe("published tool catalog snapshot", () => {
-  it("records a real registry tarball for the README latest release", () => {
+  it("records the last published predecessor tarball for the prepared release", () => {
+    // 1.32.0 is prepared for the initial Scale One Lab MCP publication but has
+    // no npm tarball yet. Keep the last verified predecessor snapshot instead of
+    // inventing integrity or gitHead values for an unpublished package.
     expect(published.package).toBe("premiere-pro-mcp");
-    expect(published.version).toBe(readPublishedVersion());
+    expect(compareSemver(published.version, readPublishedVersion())).toBeLessThanOrEqual(0);
+    expect(published.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(published.integrity).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
     expect(published.gitHead).toMatch(/^[0-9a-f]{40}$/);
     expect(published.source).toContain("npm registry tarball");
@@ -74,15 +78,16 @@ describe.each(distributions)("$name plugin launch pin", ({ dir }) => {
   const skill = read(`${dir}/skills/edit-premiere-project/SKILL.md`);
   const taught = taughtTools(skill);
 
-  it("pins the version captured in the published tool snapshot", () => {
-    expect(launchPin(dir)).toBe(published.version);
+  it("pins the version prepared for publication", () => {
+    expect(launchPin(dir)).toBe(readPublishedVersion());
   });
 
   it("ships every tool its bundled editing skill teaches", () => {
-    const missing = taught.filter((name) => !publishedTools.has(name));
+    const known = launchPin(dir) === published.version ? publishedTools : sourceTools;
+    const missing = taught.filter((name) => !known.has(name));
     expect(
       missing,
-      `${dir}/skills/edit-premiere-project/SKILL.md teaches tools that premiere-pro-mcp@${published.version} does not ship`,
+      `${dir}/skills/edit-premiere-project/SKILL.md teaches tools that @scaleonelab/scale-one-lab-mcp@${readPublishedVersion()} does not ship`,
     ).toEqual([]);
   });
 

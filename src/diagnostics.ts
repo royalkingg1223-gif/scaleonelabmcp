@@ -184,7 +184,7 @@ export function collectLocalDoctor(options: LocalDoctorOptions = {}): LocalDocto
       label: "MCP server",
       boundary: "installed",
       state: "ready",
-      message: "This copy of Premiere MCP can run on this computer.",
+      message: "This copy of Scale One Lab MCP can run on this computer.",
     },
     {
       id: "node_runtime",
@@ -193,7 +193,7 @@ export function collectLocalDoctor(options: LocalDoctorOptions = {}): LocalDocto
       boundary: "installed",
       state: nodeRuntimeReady(nodeVersion) ? "ready" : "needs_attention",
       message: nodeRuntimeReady(nodeVersion)
-        ? "The local Node.js runtime meets Premiere MCP's supported minimum."
+        ? "The local Node.js runtime meets Scale One Lab MCP's supported minimum."
         : "The local Node.js runtime is below the supported Node.js 20.19 minimum or could not be identified.",
       ...(nodeRuntimeReady(nodeVersion) ? {} : { repair: "Install a supported Node.js runtime, then run the local check again." }),
     },
@@ -255,7 +255,7 @@ export function createDoctorRepairPlan(report: LocalDoctorReport): DoctorRepairP
       canApplyLocally: false,
       requiresPremiereClosed: false,
       createsBackup: false,
-      instruction: "Install Node.js 20.19 or later using your approved system package process, then rerun premiere-pro-mcp --doctor.",
+      instruction: "Install Node.js 20.19 or later using your approved system package process, then rerun scale-one-lab-mcp --doctor.",
       verification: "A new local doctor report must show NODE_RUNTIME_SUPPORTED. This does not verify Premiere.",
     });
   }
@@ -320,7 +320,7 @@ export function buildFirstRunReport(
     label: "AI assistant connection",
     boundary: "connected",
     state: "ready",
-    message: "Your AI assistant reached the Premiere MCP server.",
+    message: "Your AI assistant reached the Scale One Lab MCP server.",
   };
 
   if (!host.reachable) {
@@ -343,7 +343,7 @@ export function buildFirstRunReport(
           state: "needs_attention",
           message: "Premiere Pro did not answer the safe connection check.",
           repair: backend === "uxp"
-            ? "In Premiere Pro, open Window > UXP Plugins > MCP for Adobe Premiere Pro and make sure it says Connected. Claude Desktop can run two copies of this server (Chat and Code/Cowork) that share one UXP loopback port; a UXP tool call asks the copy that holds it to hand the panel over. If this check still fails, wait for the other copy to finish its current command, then try again."
+            ? "In Premiere Pro, open Window > UXP Plugins > Scale One Lab MCP and make sure it says Connected. Claude Desktop can run two copies of this server (Chat and Code/Cowork) that share one UXP loopback port; a UXP tool call asks the copy that holds it to hand the panel over. If this check still fails, wait for the other copy to finish its current command, then try again."
             : "In Premiere Pro, open Window > Extensions > MCP Bridge and make sure it says Running. Close any open Premiere dialog, then try again.",
         },
         {
@@ -365,8 +365,8 @@ export function buildFirstRunReport(
       ],
       nextStep: "Reconnect the Premiere Connector, then run this safe check again.",
       repair: backend === "uxp"
-        ? "If the UXP panel still does not respond, confirm Window > UXP Plugins > MCP for Adobe Premiere Pro says Connected. Two Claude Desktop sessions share one UXP port: wait for the other session to finish its command, then run this check again so it can hand the panel over."
-        : "If the Connector still does not respond, run get_capabilities to compare the selected bridge directory with the CEP panel, then run premiere-pro-mcp --diagnose-cep and follow its repair guidance.",
+        ? "If the UXP panel still does not respond, confirm Window > UXP Plugins > Scale One Lab MCP says Connected. Two Claude Desktop sessions share one UXP port: wait for the other session to finish its command, then run this check again so it can hand the panel over."
+        : "If the Connector still does not respond, run get_capabilities to compare the selected bridge directory with the CEP panel, then run scale-one-lab-mcp --diagnose-cep and follow its repair guidance.",
     };
   }
 
@@ -449,13 +449,13 @@ export function renderDoctorHuman(report: LocalDoctorReport, identity?: { name: 
   
   // Identity header
   if (identity) {
-    lines.push("MCP for Adobe Premiere Pro");
+    lines.push("Scale One Lab MCP");
     lines.push(`package: ${identity.name}@${identity.version}`);
     lines.push(`homepage: ${identity.homepage}`);
     lines.push("");
   }
   
-  lines.push(report.overall === "ready" ? "Premiere MCP local check: ready" : "Premiere MCP local check: needs attention");
+  lines.push(report.overall === "ready" ? "Scale One Lab MCP local check: ready" : "Scale One Lab MCP local check: needs attention");
   lines.push("");
   
   for (const component of report.components) {

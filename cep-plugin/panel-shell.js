@@ -1,4 +1,4 @@
-/* MCP for Adobe Premiere Pro - visible panel shell.
+/* Scale One Lab MCP - visible panel shell.
  *
  * Owns the bridge shortcut, the opt-in for the experimental agent chat, and the
  * feature tour. The chat scripts are not loaded, and no AI command-line tool is

@@ -1,6 +1,6 @@
 # Claude Fable 5.1 workflows
 
-Premiere Pro MCP gives Claude Fable 5.1 access to Premiere through structured
+Scale One Lab MCP gives Claude Fable 5.1 access to Premiere through structured
 tools, local evidence, and reviewed edit workflows. Model selection belongs to
 the client: choose Claude Fable 5.1 (`claude-fable-5-1`) in Cursor, Claude
 Desktop, or Claude Code after installing the matching
@@ -17,8 +17,8 @@ each Premiere change.
 Install and verify the local path first. A model picker change does not install
 the Premiere connector or prove that Premiere is ready.
 
-1. Follow the [Cursor](https://premiere-pro-mcp.com/blog/cursor-premiere-pro-mcp-setup/),
-   [Claude Desktop](https://premiere-pro-mcp.com/blog/claude-desktop-premiere-pro-mcp-setup/),
+1. Follow the [Cursor](../README.md#cursor),
+   [Claude Desktop](../README.md#claude-desktop),
    or [Claude Code](../README.md#claude) setup for this package.
 2. Keep the assistant, MCP server, connector, and Premiere on the same computer.
    A Cursor cloud agent or remote environment does not automatically reach the
@@ -115,7 +115,7 @@ operations serialized even when the client supports concurrent tool execution.
 Do not rewrite earlier turns in a way that invalidates thinking blocks mid-edit.
 
 Claude Mythos 5.1 is an invitation-only Anthropic access program with the same
-published capabilities as Fable 5.1. It is not a Premiere Pro MCP feature, pack,
+published capabilities as Fable 5.1. It is not a Scale One Lab MCP feature, pack,
 or installer.
 
 Repository tests exercise discovery, authorization/pack filtering, pagination,

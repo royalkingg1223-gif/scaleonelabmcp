@@ -21,7 +21,7 @@ describe("capability profiles", () => {
   });
 
   it("rejects unknown capabilities instead of silently widening access", () => {
-    expect(() => resolveCapabilities("inspect,admin")).toThrow("Unknown Premiere MCP capability");
+    expect(() => resolveCapabilities("inspect,admin")).toThrow("Unknown Scale One Lab MCP capability");
   });
 
   it("classifies sensitive tools", () => {

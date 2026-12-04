@@ -1,10 +1,10 @@
-/* MCP for Adobe Premiere Pro - in-panel AI agent host.
+/* Scale One Lab MCP - in-panel AI agent host.
  *
  * Runs inside the CEP panel's Node context, after main.js. It drives the
  * official CLIs the user is already signed in to (Claude Code, Codex)
  * headless, one turn at a time. Each CLI reaches Premiere through the
- * premiere-pro-mcp stdio server, which talks to this panel's file bridge.
- * The CLIs get only the Premiere MCP tools: no shell, file, browser or web.
+ * scale-one-lab-mcp stdio server, which talks to this panel's file bridge.
+ * The CLIs get only the Scale One Lab MCP tools: no shell, file, browser or web.
  *
  * The page (chat-ui.js) talks to this host through window.MCPAgentHost with
  * the same message protocol as the InventorAgent WebView2 panel.
@@ -326,7 +326,7 @@
     return changed;
   }
 
-  // ------------------------------------------------------------------ Premiere MCP server
+  // ------------------------------------------------------------ Scale One Lab MCP server
 
   function mcpLaunch() {
     return launcher.mcpLaunch(typeof tempDir === "string" ? tempDir : "", settings.toolPack);
@@ -335,7 +335,7 @@
   function mcpDescription() {
     try {
       mcpLaunch();
-      return "Installed premiere-pro-mcp " + MCPBridgeUpdater.CURRENT_VERSION + ", limited to inspecting and editing the project";
+      return "Installed scale-one-lab-mcp " + MCPBridgeUpdater.CURRENT_VERSION + ", limited to inspecting and editing the project";
     } catch (e) {
       return e.message;
     }

@@ -1,6 +1,6 @@
 # Claude Opus 5.5 workflows
 
-Premiere Pro MCP gives Claude Opus 5.5 access to Premiere through structured
+Scale One Lab MCP gives Claude Opus 5.5 access to Premiere through structured
 tools, local evidence, and reviewed edit workflows. Model selection belongs to
 the client: choose Claude Opus 5.5 (`claude-opus-5-5`) in Claude Code, Claude
 Desktop, or Cursor after installing the matching
@@ -15,7 +15,7 @@ guidance.
 ## Connect, then select the model
 
 1. Follow the [Claude Code or Claude Desktop](../README.md#claude) setup, or the
-   [Cursor](https://premiere-pro-mcp.com/blog/cursor-premiere-pro-mcp-setup/) setup.
+   [Cursor](README.md#cursor) setup.
 2. Keep the assistant, MCP server, connector, and Premiere on the same computer.
    A cloud agent or remote environment does not automatically reach the Premiere
    project on your desktop.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.mcp.premiere.bridge" ExtensionBundleVersion="1.32.0" ExtensionBundleName="MCP for Adobe Premiere Pro">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.mcp.premiere.bridge" ExtensionBundleVersion="1.32.0" ExtensionBundleName="Scale One Lab MCP">
   <ExtensionList>
     <Extension Id="com.mcp.premiere.bridge.panel" Version="1.32.0"/>
     <Extension Id="com.mcp.premiere.bridge.headless" Version="1.32.0"/>
@@ -31,7 +31,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>MCP for Adobe Premiere Pro</Menu>
+          <Menu>Scale One Lab MCP</Menu>
           <Geometry>
             <Size>
               <Height>300</Height>

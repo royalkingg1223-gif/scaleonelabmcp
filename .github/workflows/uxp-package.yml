@@ -48,7 +48,7 @@ jobs:
       - run: node scripts/build-uxp-ccx.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: premiere-pro-mcp-uxp-${{ inputs.distribution_channel || 'direct' }}
+          name: scale-one-lab-mcp-uxp-${{ inputs.distribution_channel || 'direct' }}
           path: artifacts/*.ccx
           if-no-files-found: error
       - name: Attach direct CCX to release

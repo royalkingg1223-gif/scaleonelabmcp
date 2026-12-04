@@ -211,7 +211,7 @@ describe("stdio CLI entry point", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let loaded = await importCli(["--doctor"]);
     await expect(loaded.promise).rejects.toThrow("EXIT:0");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Premiere MCP local check"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Scale One Lab MCP local check"));
     vi.resetModules();
     log.mockClear();
     loaded = await importCli(["--support-bundle"]);
@@ -255,7 +255,7 @@ describe("stdio CLI entry point", () => {
     await expect(loaded.promise).rejects.toThrow("EXIT:0");
     expect(mocks.execFileSync).toHaveBeenCalledWith(
       expect.any(String),
-      expect.arrayContaining(["install", "--global", "premiere-pro-mcp@latest"]),
+      expect.arrayContaining(["install", "--global", "@scaleonelab/scale-one-lab-mcp@latest"]),
       expect.objectContaining({ stdio: "inherit" }),
     );
     expect(mocks.execFileSync).toHaveBeenCalledWith(
@@ -325,7 +325,7 @@ describe("stdio CLI entry point", () => {
     failure.name = "private-person@example.test";
     mocks.serveStdio.mock.calls[0][1].onerror(failure);
     expect(JSON.stringify(errorLog.mock.calls)).not.toMatch(/private-token|private-project|private-person/);
-    expect(errorLog).toHaveBeenCalledWith("[premiere-pro-mcp] MCP stdio error:", "Error");
+    expect(errorLog).toHaveBeenCalledWith("[scale-one-lab-mcp] MCP stdio error:", "Error");
   });
 
   it("offers an explicit legacy stdio fallback for clients that cannot negotiate server/discover", async () => {
@@ -350,7 +350,7 @@ describe("stdio CLI entry point", () => {
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
     expect(mocks.serveStdio).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(
-      "[premiere-pro-mcp] Fatal error:",
+      "[scale-one-lab-mcp] Fatal error:",
       "PREMIERE_MCP_PROTOCOL_MODE must be either auto or legacy.",
     );
   });
@@ -365,7 +365,7 @@ describe("stdio CLI entry point", () => {
     expect(mocks.serveStdio).not.toHaveBeenCalled();
     expect(mocks.uxpStart).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(
-      "[premiere-pro-mcp] Fatal error:",
+      "[scale-one-lab-mcp] Fatal error:",
       "PREMIERE_BRIDGE_MODE must be either auto or cep.",
     );
     expect(JSON.stringify(error.mock.calls)).not.toContain("unsupported-private-value");
@@ -441,7 +441,7 @@ describe("stdio CLI entry point", () => {
     await vi.waitFor(() => expect(mocks.serveStdio).toHaveBeenCalledOnce());
     process.stdin.emit("data", '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n');
     await vi.waitFor(() => expect(error).toHaveBeenCalledWith(
-      "[premiere-pro-mcp] UXP bridge failed to start:",
+      "[scale-one-lab-mcp] UXP bridge failed to start:",
       "Error",
     ));
     expect(exit).not.toHaveBeenCalled();
@@ -454,7 +454,7 @@ describe("stdio CLI entry point", () => {
     const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     await import("../src/index.js");
     await vi.waitFor(() => expect(error).toHaveBeenCalledWith(
-      "[premiere-pro-mcp] Fatal error:",
+      "[scale-one-lab-mcp] Fatal error:",
       "Error",
     ));
     expect(exit).toHaveBeenCalledWith(1);
@@ -469,7 +469,7 @@ describe("stdio CLI entry point", () => {
     await import("../src/index.js");
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
     expect(error).toHaveBeenCalledWith(
-      "[premiere-pro-mcp] Bridge directory check failed; refusing to start:",
+      "[scale-one-lab-mcp] Bridge directory check failed; refusing to start:",
       reason,
     );
   });
@@ -760,7 +760,7 @@ describe("HTTP entry point", () => {
     await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, res);
     expect(res.statusCode).toBe(500);
     expect(JSON.stringify(errorLog.mock.calls)).not.toMatch(/private-token|private-project|private-person/);
-    expect(errorLog).toHaveBeenCalledWith("[premiere-pro-mcp] Request error:", "Error");
+    expect(errorLog).toHaveBeenCalledWith("[scale-one-lab-mcp] Request error:", "Error");
   });
 
   it("returns 500 when MCP request handling fails", async () => {
@@ -796,41 +796,41 @@ describe("HTTP entry point", () => {
     const handler = await loadHttp();
     const res = response();
     await handler({ method: "GET", url: "/health", headers: {} }, res);
-    expect(JSON.parse(res.body)).toEqual({ status: "ok", service: "premiere-pro-mcp", version: "9.9.9-test" });
+    expect(JSON.parse(res.body)).toEqual({ status: "ok", service: "scale-one-lab-mcp", version: "9.9.9-test" });
   });
 
-  it("redirects website paths on public aliases to premiere-pro-mcp.com, preserving path and query", async () => {
+  it("does not redirect website paths on any host", async () => {
     const handler = await loadHttp();
-    for (const [url, host, expected] of [
-      ["/", "premiere-pro-mcp.fly.dev", "https://premiere-pro-mcp.com/"],
-      ["/docs/?utm_source=github&x=%2F", "premiere-pro-mcp.fly.dev", "https://premiere-pro-mcp.com/docs/?utm_source=github&x=%2F"],
-      ["/llms.txt", "PREMIERE-PRO-MCP.FLY.DEV:443", "https://premiere-pro-mcp.com/llms.txt"],
-      ["/changelog", "www.premiere-pro-mcp.com", "https://premiere-pro-mcp.com/changelog"],
-      ["//untrusted.example/path?q=1", "premiere-pro-mcp.fly.dev", "https://premiere-pro-mcp.com/path?q=1"],
-      ["http://untrusted.example/path", "premiere-pro-mcp.fly.dev", "https://premiere-pro-mcp.com/path"],
+    for (const [url, host] of [
+      ["/", "scale-one-lab.example"],
+      ["/docs/?utm_source=github&x=%2F", "scale-one-lab.example"],
+      ["/llms.txt", "SCALE-ONE-LAB.EXAMPLE:443"],
+      ["/changelog", "www.scale-one-lab.example"],
+      ["//untrusted.example/path?q=1", "scale-one-lab.example"],
+      ["http://untrusted.example/path", "scale-one-lab.example"],
     ]) {
       for (const method of ["GET", "HEAD"]) {
         const res = response();
         await handler({ method, url, headers: { host } }, res);
-        expect(res.writeHead).toHaveBeenCalledWith(308, expect.objectContaining({ Location: expected }));
-        expect(res.body).toBe("");
+        expect(res.writeHead).toHaveBeenCalledWith(404, expect.objectContaining({ "Cache-Control": "no-store" }));
+        expect(res.body).toBe(method === "HEAD" ? "" : JSON.stringify({ error: "Not found" }));
       }
     }
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 
-  it("returns a small 404 for other hosts and never trusts forwarded host names", async () => {
+  it("returns a small 404 for non-MCP paths and never trusts forwarded host names", async () => {
     const handler = await loadHttp();
     for (const host of [
       undefined,
       "localhost:3000",
       "self-hosted.example",
-      "premiere-pro-mcp.com",
-      "www.premiere-pro-mcp.com.attacker.example",
-      "premiere-pro-mcp.fly.dev.attacker.example",
+      "scale-one-lab.example",
+      "www.scale-one-lab.example.attacker.example",
+      "scale-one-lab.example.attacker.example",
     ]) {
       const res = response();
-      await handler({ method: "GET", url: "/docs/", headers: { host, "x-forwarded-host": "premiere-pro-mcp.fly.dev" } }, res);
+      await handler({ method: "GET", url: "/docs/", headers: { host, "x-forwarded-host": "scale-one-lab.example" } }, res);
       expect(res.statusCode).toBe(404);
       expect(JSON.parse(res.body)).toEqual({ error: "Not found" });
       expect(res.writeHead).toHaveBeenCalledWith(404, expect.objectContaining({ "Cache-Control": "no-store" }));
@@ -842,7 +842,7 @@ describe("HTTP entry point", () => {
     expect(head.body).toBe("");
   });
 
-  it("keeps MCP, health, and OAuth discovery outside website redirects on public aliases", async () => {
+  it("keeps MCP, health, and OAuth discovery available on any host", async () => {
     const handler = await loadOAuth();
     for (const [url, status] of [
       ["/health", 200],
@@ -850,20 +850,20 @@ describe("HTTP entry point", () => {
       ["/.well-known/oauth-protected-resource/mcp", 200],
     ] as const) {
       const res = response();
-      await handler({ method: "GET", url, headers: { host: "premiere-pro-mcp.fly.dev" } }, res);
+      await handler({ method: "GET", url, headers: { host: "scale-one-lab.example" } }, res);
       expect(res.statusCode).toBe(status);
     }
 
     mocks.oauthAuthenticate.mockResolvedValueOnce({ authenticated: false, error: "missing_token" });
     const mcp = response();
-    await handler({ method: "GET", url: "/mcp", headers: { host: "premiere-pro-mcp.fly.dev" } }, mcp);
+    await handler({ method: "GET", url: "/mcp", headers: { host: "scale-one-lab.example" } }, mcp);
     expect(mcp.statusCode).toBe(401);
   });
 
-  it("does not redirect non-GET requests to website paths", async () => {
+  it("returns 404 for non-MCP POST paths without reading the body", async () => {
     const handler = await loadHttp();
     const res = response();
-    await handler({ method: "POST", url: "/api/landing-events", headers: { host: "premiere-pro-mcp.fly.dev" } }, res);
+    await handler({ method: "POST", url: "/api/landing-events", headers: { host: "scale-one-lab.example" } }, res);
     expect(res.statusCode).toBe(404);
     expect(mocks.readBoundedBody).not.toHaveBeenCalled();
   });

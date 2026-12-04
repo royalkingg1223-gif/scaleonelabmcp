@@ -1,10 +1,10 @@
-# MCP para Adobe Premiere Pro
+# Scale One Lab MCP
 
 **Languages:** [English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md)
 
 > Este é um guia inicial localizado. O [README.md](README.md) em inglês é a fonte canônica para versões, contagens de ferramentas, compatibilidade e limites atuais.
 
-Servidor MCP local e independente para fluxos de trabalho revisáveis no Adobe Premiere Pro com Claude, Cursor, Codex e outros clientes compatíveis com MCP. É gratuito, licenciado sob MIT e publicado no npm somente como [`premiere-pro-mcp`](https://www.npmjs.com/package/premiere-pro-mcp).
+Servidor MCP local e independente para fluxos de trabalho revisáveis no Adobe Premiere Pro com Claude, Cursor, Codex e outros clientes compatíveis com MCP. É gratuito, licenciado sob MIT e publicado no npm somente como [`@scaleonelab/scale-one-lab-mcp`](https://www.npmjs.com/package/@scaleonelab/scale-one-lab-mcp).
 
 Este projeto não é afiliado nem endossado pela Adobe Inc.
 
@@ -23,8 +23,8 @@ Uma ferramenta listada não prova suporte em uma versão específica do Premiere
 Requisitos: Node.js 20.19 ou posterior, Premiere Pro 2020–2026 e um cliente MCP compatível.
 
 ```bash
-npm install -g premiere-pro-mcp
-premiere-pro-mcp --install-cep
+npm install -g @scaleonelab/scale-one-lab-mcp
+scale-one-lab-mcp --install-cep
 ```
 
 Reinicie o Premiere Pro e configure seu cliente para executar:
@@ -32,8 +32,8 @@ Reinicie o Premiere Pro e configure seu cliente para executar:
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "premiere-pro-mcp"
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -49,7 +49,7 @@ Scripts inseguros ficam desativados por padrão. A telemetria é opcional e não
 
 ## Saiba mais
 
-[Guia de instalação](https://premiere-pro-mcp.com/blog/how-to-set-up-premiere-pro-mcp/) · [Ferramentas publicadas](https://premiere-pro-mcp.com/tools/) · [Solução de problemas](https://premiere-pro-mcp.com/docs/troubleshooting/) · [Fatos da versão](https://premiere-pro-mcp.com/facts/) · [Segurança](SECURITY.md) · [Contribuir](CONTRIBUTING.md)
+[Guia de instalação](README.md) · [Ferramentas publicadas](docs/supported-actions.md) · [Solução de problemas](README.md#troubleshooting) · [Fatos da versão](docs/release-facts.md) · [Segurança](SECURITY.md) · [Contribuir](CONTRIBUTING.md)
 
 ## Licença
 

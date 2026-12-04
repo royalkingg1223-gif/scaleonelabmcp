@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://premiere-pro-mcp.com/schemas/uxp-hybrid-benchmark-evidence-v3.json",
-  "title": "Premiere Pro MCP UXP hybrid benchmark evidence v3",
+  "title": "Scale One Lab MCP UXP hybrid benchmark evidence v3",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "workloadId", "configuration", "memoryMeasurement", "sdkHeaderReceiptSha256", "addonReceiptSha256", "ccxReceiptSha256", "runs"],

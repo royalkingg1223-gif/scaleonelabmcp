@@ -24,4 +24,4 @@ publication from a preflight or a successful login. Registry version metadata is
 immutable; review changes before publishing a new version.
 
 See [official publishing instructions](https://modelcontextprotocol.io/registry/github-actions).
-Versioned package facts for directory listings are at <https://premiere-pro-mcp.com/facts/>.
+Versioned package facts for directory listings are at [`docs/release-facts.md`](../docs/release-facts.md).

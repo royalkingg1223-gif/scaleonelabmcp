@@ -5,7 +5,7 @@ not submit, approve, publish, or certify a listing.
 
 ## Naming boundary
 
-Use **MCP for Adobe Premiere Pro** as the Marketplace display name. It describes
+Use **Scale One Lab MCP** as the Marketplace display name. It describes
 compatibility rather than presenting an Adobe product name as the product brand. The
 same display name must appear in the Marketplace portal, CEP bundle and panel, UXP
 manifest and panel, screenshots, and current customer-facing product copy.
