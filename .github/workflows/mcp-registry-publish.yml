@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'royalkingg1223-gif/scale-one-lab-mcp' && github.ref == 'refs/heads/main'
+    if: github.repository == 'royalkingg1223-gif/scaleonelabmcp' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

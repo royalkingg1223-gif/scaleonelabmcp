@@ -171,11 +171,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git"
+    "url": "git+https://github.com/royalkingg1223-gif/scaleonelabmcp.git"
   },
-  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+  "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
   "bugs": {
-    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues"
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp/issues"
   },
   "author": "Scale One Lab",
   "keywords": [

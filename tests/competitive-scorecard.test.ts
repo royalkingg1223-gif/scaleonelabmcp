@@ -5,20 +5,20 @@ const now = () => new Date("2026-09-09T08:00:00Z");
 function publicApi(options: { failGithub?: boolean; mismatchedWindow?: boolean; wrongIdentity?: boolean; missingStars?: boolean; incompleteSearch?: boolean; missingSearchEntry?: boolean } = {}) {
   return async (url: string) => {
     const requestUrl = new URL(url);
-    const ours = requestUrl.pathname === "/repos/royalkingg1223-gif/scale-one-lab-mcp" ||
+    const ours = requestUrl.pathname === "/repos/royalkingg1223-gif/scaleonelabmcp" ||
       requestUrl.pathname === "/downloads/point/last-week/@scaleonelab/scale-one-lab-mcp";
     if (requestUrl.hostname === "api.github.com" && requestUrl.pathname === "/search/repositories") return { ok: true, json: async () => ({
       incomplete_results: options.incompleteSearch ?? false,
       total_count: 47,
       items: [
         { full_name: "hetpatel-11/Adobe_Premiere_Pro_MCP" },
-        ...(options.missingSearchEntry ? [] : [{ full_name: "royalkingg1223-gif/scale-one-lab-mcp" }]),
+        ...(options.missingSearchEntry ? [] : [{ full_name: "royalkingg1223-gif/scaleonelabmcp" }]),
       ],
     }) };
     if (requestUrl.hostname === "api.github.com") {
       if (options.failGithub) return { ok: false, status: 403 };
       return { ok: true, json: async () => ({
-        full_name: options.wrongIdentity ? "someone/else" : ours ? "royalkingg1223-gif/scale-one-lab-mcp" : "hetpatel-11/Adobe_Premiere_Pro_MCP",
+        full_name: options.wrongIdentity ? "someone/else" : ours ? "royalkingg1223-gif/scaleonelabmcp" : "hetpatel-11/Adobe_Premiere_Pro_MCP",
         stargazers_count: options.missingStars ? undefined : ours ? 240 : 529,
         forks_count: ours ? 39 : 110,
       }) };

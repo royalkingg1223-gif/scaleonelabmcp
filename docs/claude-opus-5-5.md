@@ -15,7 +15,7 @@ guidance.
 ## Connect, then select the model
 
 1. Follow the [Claude Code or Claude Desktop](../README.md#claude) setup, or the
-   [Cursor](README.md#cursor) setup.
+   [Cursor](../README.md#cursor) setup.
 2. Keep the assistant, MCP server, connector, and Premiere on the same computer.
    A cloud agent or remote environment does not automatically reach the Premiere
    project on your desktop.

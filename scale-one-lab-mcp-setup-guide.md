@@ -1,7 +1,7 @@
 # Scale One Lab MCP Setup Guide for AI Assistants
 
 Use this file as a portable, client-neutral setup and operating guide for [Scale One Lab
-MCP](https://github.com/royalkingg1223-gif/scale-one-lab-mcp). Download it, attach it
+MCP](https://github.com/royalkingg1223-gif/scaleonelabmcp). Download it, attach it
 to any AI conversation that accepts files or project instructions, and ask the
 assistant to follow the **Assistant operating rules** below.
 
@@ -24,43 +24,56 @@ first.
 
 ## Universal local setup
 
-Install the published package. On Premiere 25.6+, install the release's UXP
-`.ccx` connector using `uxp-plugin/DISTRIBUTION.md`, and configure the same
-secret of at least 16 characters in the UXP panel and server as
-`PREMIERE_UXP_TOKEN`. Automatic connection diagnostics select connected UXP;
-CEP-only tools still require the CEP connector.
-
-Install CEP as the compatibility connector for older hosts and operations that
-do not yet have a documented UXP route:
+The npm package is prepared for publication but is not published yet. Until it
+is published, install from source:
 
 ```bash
-npm install -g @scaleonelab/scale-one-lab-mcp
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
+npm ci
+npm run build
+npm run install-cep
+```
+
+After publication, the global npm path is:
+
+```bash
+npm install -g @scaleonelab/scale-one-lab-mcp@1.32.0
 scale-one-lab-mcp --install-cep
 ```
 
+On Premiere 25.6+, install the release's UXP `.ccx` connector using
+`uxp-plugin/DISTRIBUTION.md`, and configure the same secret of at least 16
+characters in the UXP panel and server as `PREMIERE_UXP_TOKEN`. Automatic
+connection diagnostics select connected UXP; CEP-only tools still require the
+CEP connector.
+
+CEP remains the compatibility connector for older hosts and operations that do
+not yet have a documented UXP route.
+
 Add this server configuration in the client's MCP settings. The exact settings
 screen or file varies by client; use that client's documented MCP configuration
-location with this server entry:
+location with this server entry. For the source checkout, run Node directly and
+use an absolute path:
 
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "scale-one-lab-mcp"
+    "scale-one-lab-mcp": {
+      "command": "node",
+      "args": ["/absolute/path/to/scaleonelabmcp/dist/index.js"]
     }
   }
 }
 ```
 
-If the client cannot find a global command, configure it to run Node directly
-from a source build instead:
+After npm publication, the global command entry is:
 
 ```json
 {
   "mcpServers": {
-    "premiere-pro": {
-      "command": "node",
-      "args": ["/absolute/path/to/scale-one-lab-mcp/dist/index.js"]
+    "scale-one-lab-mcp": {
+      "command": "scale-one-lab-mcp"
     }
   }
 }
@@ -84,7 +97,10 @@ or plugin format.
 
 ### Claude Desktop
 
-1. Open the [latest release](https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/latest)
+Release bundles are not published yet. Until they are, use the universal source
+setup above. After publication:
+
+1. Open the [latest release](https://github.com/royalkingg1223-gif/scaleonelabmcp/releases/latest)
    and download the `scale-one-lab-mcp-<version>.mcpb` bundle plus the UXP
    `.ccx` connector for Premiere 25.6+. Download `MCPBridgeCEP.zxp` when CEP
    compatibility is needed.
@@ -110,14 +126,16 @@ npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --install-cep
 
 Restart Premiere Pro and start a new Codex session after installation. The
 plugin starts the local server with `npx`; the CEP connector is what lets that
-server communicate with the running Premiere application.
+server communicate with the running Premiere application. The final command
+requires the published npm package. Until publication, run
+`node dist/index.js --install-cep` from the source checkout instead.
 
 ### Claude Code
 
 In Claude Code, add this repository's marketplace and install the plugin:
 
 ```text
-/plugin marketplace add royalkingg1223-gif/scale-one-lab-mcp
+/plugin marketplace add royalkingg1223-gif/scaleonelabmcp
 /plugin install premiere-pro@scale-one-lab-mcp
 ```
 
@@ -126,6 +144,9 @@ Then install the Premiere connector and start a new Claude Code session:
 ```bash
 npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --install-cep
 ```
+
+The npm command requires the published package. Until publication, run
+`node dist/index.js --install-cep` from the source checkout instead.
 
 ## Verify before any edit
 
@@ -250,4 +271,4 @@ approval.
 - [Supported actions and capability boundaries](docs/supported-actions.md)
 - [English quick start](docs/quickstart/en.md)
 - [Security policy](SECURITY.md)
-- [Issue tracker and support](https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues)
+- [Issue tracker and support](https://github.com/royalkingg1223-gif/scaleonelabmcp/issues)

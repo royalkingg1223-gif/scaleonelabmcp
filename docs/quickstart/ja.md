@@ -1,8 +1,8 @@
 # Scale One Lab MCP クイックスタート
 
 これは[英語版](en.md)を元にした機械支援翻訳のドラフトです。コミュニティによる
-レビューを歓迎します。現在のダウンロードリンクと対応バージョンについては
-[README](../../README.md) も参照してください。
+レビューを歓迎します。完全なクライアント設定とソースからのインストール手順に
+ついては [README](../../README.md) も参照してください。
 
 <!-- quickstart:section=before-you-start -->
 ## 始める前に
@@ -16,18 +16,29 @@
 <!-- quickstart:section=install -->
 ## サーバーとコネクターをインストールする
 
-Claude Desktop では、現在の GitHub リリースから `.mcpb` バンドルと、別配布の署名済み
-Premiere コネクターをインストールしてください。両方のアプリを再起動します。
-
-他の MCP クライアントでは、サーバーの後に CEP コネクターをインストールします。
+npm パッケージは公開準備中であり、まだ公開されていません。公開されるまでは
+ソースからインストールしてください。
 
 ```bash
-npm install -g @scaleonelab/scale-one-lab-mcp
-scale-one-lab-mcp --install-cep
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
+npm ci
+npm run build
+npm run install-cep
 ```
 
-クライアントには `scale-one-lab-mcp` を実行するよう設定します。クライアント別の JSON
-例は完全版 README にあります。
+クライアントは、次のコマンドが出力する絶対パスのエントリで設定します。
+
+```bash
+node dist/index.js --print-client-config claude
+```
+
+`claude` を `cursor`、`vscode`、`codex` に置き換えてください。英語版 README に
+クライアント別の完全な例と、公開後の npm コマンドがあります。
+
+Claude Desktop の `.mcpb` バンドルと独立した Premiere コネクターはまだ公開されて
+いません。公開後、対応する GitHub リリースからインストールし、両方のアプリを
+再起動してください。
 
 <!-- quickstart:section=prove-connection -->
 ## 安全に接続を確認する
@@ -36,10 +47,10 @@ scale-one-lab-mcp --install-cep
 2. Premiere で **Window > Extensions > Scale One Lab MCP** を選びます。
    “Running” はパネルブリッジが利用可能であることを示すだけで、編集完了の主張では
    ありません。
-3. ローカルの事前確認を実行します。
+3. ソースチェックアウトからローカルの事前確認を実行します。
 
    ```bash
-   scale-one-lab-mcp --doctor
+   node dist/index.js --doctor
    ```
 
 4. AI クライアントに次のよう依頼します: `Run verify_premiere_connection. Make no changes.`
@@ -59,12 +70,14 @@ scale-one-lab-mcp --install-cep
 <!-- quickstart:section=remove -->
 ## コネクターを削除する
 
-最初に Premiere を完全に終了してから、この CEP コネクターだけを削除します。
+最初に Premiere を完全に終了してから、ソースチェックアウトからこの CEP コネクター
+だけを削除します。
 
 ```bash
-scale-one-lab-mcp --uninstall-cep
+node dist/index.js --uninstall-cep
 ```
 
-他の CEP 拡張機能を妨げないよう、Adobe の共有デバッグ設定は変更しません。不要になった
-場合は、AI クライアントの設定から MCP サーバーを削除し、npm パッケージも別途
-アンインストールしてください。
+公開後にグローバル npm パッケージをインストールした場合は、
+`scale-one-lab-mcp --uninstall-cep` を使用してください。他の CEP 拡張機能を妨げない
+よう、Adobe の共有デバッグ設定は変更しません。不要になった場合は、AI クライアントの
+設定から MCP サーバーを削除し、npm パッケージも別途アンインストールしてください。

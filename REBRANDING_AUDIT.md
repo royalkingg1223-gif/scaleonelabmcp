@@ -4,7 +4,7 @@ Date: 2026-12-04
 Repository root: `scaleonelab_mcp/`
 Upstream project: <https://github.com/leancoderkavy/premiere-pro-mcp>
 Target identity: Scale One Lab MCP
-Target repository: <https://github.com/royalkingg1223-gif/scale-one-lab-mcp>
+Target repository: <https://github.com/royalkingg1223-gif/scaleonelabmcp>
 
 ## 1. Current project architecture
 
@@ -77,7 +77,7 @@ Post-rebrand canonical metadata:
 | Display name | `Scale One Lab MCP` |
 | Version | `1.32.0` (prepared, not published) |
 | License | MIT with the original notice preserved |
-| Repository | <https://github.com/royalkingg1223-gif/scale-one-lab-mcp> |
+| Repository | <https://github.com/royalkingg1223-gif/scaleonelabmcp> |
 | Core tools | 453 (451 default profile) |
 | UXP additions | 98 (549 default profile with UXP) |
 | Tools modules / resources / workflows | 72 / 4 / 29 |

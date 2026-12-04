@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const projects = [
-  { role: "ours", repository: "royalkingg1223-gif/scale-one-lab-mcp", package: "@scaleonelab/scale-one-lab-mcp" },
+  { role: "ours", repository: "royalkingg1223-gif/scaleonelabmcp", package: "@scaleonelab/scale-one-lab-mcp" },
   { role: "comparison", repository: "hetpatel-11/Adobe_Premiere_Pro_MCP", package: "adobe-premiere-pro-mcp" },
 ];
 const githubSearchQuery = "premiere pro mcp";

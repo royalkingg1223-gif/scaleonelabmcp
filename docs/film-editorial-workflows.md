@@ -7,7 +7,7 @@ and does not invoke a model. Available in the full and assistant-edit tool packs
 under inspect authority.
 
 The implementation follows the configurable workflows described in
-[research PR #476](https://github.com/leancoderkavy/premiere-pro-mcp/pull/476):
+upstream research PR #476:
 Cross-style source markers, line comparisons, complete stringouts and overlapping
 beat sections are selectable representations of one coverage graph. These are
 configurable patterns, not replicas of private film project templates.

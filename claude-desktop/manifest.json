@@ -8,15 +8,15 @@
   "long_description": "Inspect projects, assemble and modify timelines, manage media, effects, audio and captions, and export deliverables through a local bridge to Adobe Premiere Pro.",
   "author": {
     "name": "Scale One Lab",
-    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp"
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git"
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp.git"
   },
-  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
-  "documentation": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/tree/main/docs",
-  "support": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/issues",
+  "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "documentation": "https://github.com/royalkingg1223-gif/scaleonelabmcp/tree/main/docs",
+  "support": "https://github.com/royalkingg1223-gif/scaleonelabmcp/issues",
   "server": {
     "type": "node",
     "entry_point": "server/dist/index.js",

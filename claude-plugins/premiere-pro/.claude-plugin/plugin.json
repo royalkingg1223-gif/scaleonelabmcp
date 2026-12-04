@@ -6,10 +6,10 @@
   "description": "Inspect, edit, verify, and export local Adobe Premiere Pro projects through MCP.",
   "author": {
     "name": "Scale One Lab",
-    "url": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp"
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp"
   },
-  "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
-  "repository": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+  "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "repository": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
   "license": "MIT",
   "keywords": ["scale-one-lab", "premiere-pro", "video-editing", "mcp", "timeline", "export"],
   "skills": "./skills/",

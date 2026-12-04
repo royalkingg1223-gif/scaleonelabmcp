@@ -11,8 +11,8 @@
     "mcpName": "com.scaleonelab/premiere-pro",
     "npmPackage": "@scaleonelab/scale-one-lab-mcp",
     "version": "1.32.0",
-    "repository": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
-    "homepage": "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+    "repository": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+    "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
     "license": "MIT",
     "localFirst": true,
     "transport": "stdio"

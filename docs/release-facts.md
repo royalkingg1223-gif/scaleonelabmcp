@@ -12,7 +12,7 @@ or listed in a marketplace.
 | Version | `1.32.0` |
 | npm package | `@scaleonelab/scale-one-lab-mcp` |
 | MCP identity | `com.scaleonelab/premiere-pro` |
-| Repository | <https://github.com/royalkingg1223-gif/scale-one-lab-mcp> |
+| Repository | <https://github.com/royalkingg1223-gif/scaleonelabmcp> |
 | License | MIT |
 | Core tools | 453 |
 | Default-profile tools | 451 |

@@ -15,9 +15,9 @@
   // "application/vnd.npm.install-v1+json" type that the full packument accepts.
   var LATEST_PACKAGE_ACCEPT = "application/json";
   var LATEST_RELEASE_API =
-    "https://api.github.com/repos/royalkingg1223-gif/scale-one-lab-mcp/releases/latest";
+    "https://api.github.com/repos/royalkingg1223-gif/scaleonelabmcp/releases/latest";
   var RELEASES_URL =
-    "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/latest";
+    "https://github.com/royalkingg1223-gif/scaleonelabmcp/releases/latest";
 
   function normalizeVersion(value) {
     return String(value || "")

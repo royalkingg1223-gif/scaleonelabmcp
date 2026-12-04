@@ -15,7 +15,7 @@ describe("CEP connector updater", () => {
 
   it("prefers the signed connector package", () => {
     const release = {
-      html_url: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/tag/v1.4.0",
+      html_url: "https://github.com/royalkingg1223-gif/scaleonelabmcp/releases/tag/v1.4.0",
       assets: [
         {
           name: "source.zip",
@@ -24,7 +24,7 @@ describe("CEP connector updater", () => {
         {
           name: "MCPBridgeCEP.zxp",
           browser_download_url:
-            "https://github.com/royalkingg1223-gif/scale-one-lab-mcp/releases/download/v1.4.0/MCPBridgeCEP.zxp",
+            "https://github.com/royalkingg1223-gif/scaleonelabmcp/releases/download/v1.4.0/MCPBridgeCEP.zxp",
         },
       ],
     };

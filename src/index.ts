@@ -188,7 +188,7 @@ Environment variables:
   PREMIERE_BRIDGE_MODE  auto (default: connected UXP, otherwise CEP) or cep (force CEP)
   AFTER_EFFECTS_MCP_TEMP_DIR  Shared AE bridge directory (default: OS temp + /after-effects-mcp-bridge)
 
-More info: https://github.com/royalkingg1223-gif/scale-one-lab-mcp
+More info: https://github.com/royalkingg1223-gif/scaleonelabmcp
 `);
   process.exit(0);
 }
@@ -233,7 +233,7 @@ if (args.includes("--doctor") || args.includes("--support-bundle")) {
     process.exit(1);
   }
   const pkg = await import("../package.json", { with: { type: "json" } }).catch(
-    () => ({ default: { name: "@scaleonelab/scale-one-lab-mcp", version: "unknown", homepage: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp" } }),
+    () => ({ default: { name: "@scaleonelab/scale-one-lab-mcp", version: "unknown", homepage: "https://github.com/royalkingg1223-gif/scaleonelabmcp" } }),
   );
   if (args.includes("--support-bundle")) {
     // A support bundle is JSON by default so it can be attached to an issue or

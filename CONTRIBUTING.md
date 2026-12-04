@@ -15,8 +15,8 @@ AI agents should start with [`AGENTS.md`](AGENTS.md). That file is the current a
 ### Getting started
 
 ```bash
-git clone https://github.com/royalkingg1223-gif/scale-one-lab-mcp.git
-cd scale-one-lab-mcp
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
 npm install
 npm run dev          # Watch mode — recompiles on changes
 npm run install-cep  # Install CEP plugin into Premiere Pro

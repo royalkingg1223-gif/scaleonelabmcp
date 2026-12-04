@@ -28,7 +28,7 @@ export async function buildPublicProductManifest() {
       mcpName: packageJson.mcpName,
       npmPackage: packageJson.name,
       version: release.version,
-      repository: "https://github.com/royalkingg1223-gif/scale-one-lab-mcp",
+      repository: "https://github.com/royalkingg1223-gif/scaleonelabmcp",
       homepage: packageJson.homepage,
       license: packageJson.license,
       localFirst: true,

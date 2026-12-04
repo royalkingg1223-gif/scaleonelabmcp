@@ -1,6 +1,6 @@
 # Host and API limitation ledger
 
-This ledger tracks the surfaces reported in [issue #641](https://github.com/leancoderkavy/premiere-pro-mcp/issues/641). The original report was a live-host observation on Premiere Pro 26.5.1 / macOS with MCP 1.18.1 and local patches. The entries below describe current source contracts, not a new live-host validation. No licensed Premiere host was available during this source audit.
+This ledger tracks the surfaces reported in upstream issue #641. The original report was a live-host observation on Premiere Pro 26.5.1 / macOS with MCP 1.18.1 and local patches. The entries below describe current source contracts, not a new live-host validation. No licensed Premiere host was available during this source audit.
 
 A registered tool or a successful API return is not evidence that a host can perform the requested operation. `verified` applies only to the stated readback; component or parameter readback never establishes rendered pixels. `committed_unverified` means Premiere accepted a change but independent readback is unavailable or incomplete. `requested_unverified` means a request was dispatched without evidence of acceptance or application: inspect Premiere before retrying. A failed call with `mutationOutcome:"unknown"` may also have changed state; neither receipt claims rollback. An error after a native call can also leave a partial mutation.
 
@@ -10,7 +10,7 @@ A registered tool or a successful API return is not evidence that a host can per
 | `get_render_queue_status` | Requires a callable `app.encoder.isRunning` and a Boolean result; otherwise returns a named capability error. | Most reported hosts expose no queue-status accessor. Check AME directly. |
 | `set_poster_frame` | Refuses before a bridge call; no supported setter is exposed. | Set the poster frame in the Project panel. The original issue's “settable” wording does not describe this current contract. |
 | `set_transcode_on_ingest` | Checks the setter exists and reports only the requested state with `verified:false` / `requested_unverified`. Native throws preserve possible mutation. | No independent ingest-transcode getter. Confirm Project Settings manually. |
-| `multiple_undo` | Experimental QE stack-position readback, required expected index and a protected boundary for marker writes observed by this CEP bridge. Refuses unreadable history or crossing that boundary; successful steps report `stackVerified`, not timeline verification. | A matching stack position alone cannot identify the action being undone or establish marker reversal. Manual UI, other clients and UXP marker writes are outside the observed boundary; see [#733](https://github.com/leancoderkavy/premiere-pro-mcp/issues/733). |
+| `multiple_undo` | Experimental QE stack-position readback, required expected index and a protected boundary for marker writes observed by this CEP bridge. Refuses unreadable history or crossing that boundary; successful steps report `stackVerified`, not timeline verification. | A matching stack position alone cannot identify the action being undone or establish marker reversal. Manual UI, other clients and UXP marker writes are outside the observed boundary; see upstream #733. |
 | `auto_reframe_sequence` | Reads resulting dimensions, attempts explicit requested dimensions when Premiere keeps source height, then reads settings back. A failed resize reports the created sequence. | Dimension readback does not verify the Auto Reframe effect or rendered composition. Source changes do not invalidate the original host report. |
 | `close_sequence` | Reports a tab-close request as `requested_unverified`; retaining the project sequence is separately observed. | No supported open-tab enumeration verifies closure. |
 | `replace_clip_media` | Refuses the unsafe legacy overwrite route without mutation. | Cannot prove trim, placement, linked audio and adjacent-clip preservation through that route. |
@@ -26,13 +26,13 @@ A registered tool or a successful API return is not evidence that a host can per
 
 ## Localized effect removal
 
-Known component match names and the measured English/es-ES built-in names are protected. The Spanish removal fix has contributor live evidence on Premiere 26.5.2; Shape protection was measured on 25.2.3. This does not establish support for every locale. Unrecognized localization remains a refusal until its built-ins can be classified safely. Time Remapping and Panner still lack confirmed component match names in the reported capture states; see [#674](https://github.com/leancoderkavy/premiere-pro-mcp/issues/674). Do not infer those match names or remove an unknown built-in.
+Known component match names and the measured English/es-ES built-in names are protected. The Spanish removal fix has contributor live evidence on Premiere 26.5.2; Shape protection was measured on 25.2.3. This does not establish support for every locale. Unrecognized localization remains a refusal until its built-ins can be classified safely. Time Remapping and Panner still lack confirmed component match names in the reported capture states; see upstream #674. Do not infer those match names or remove an unknown built-in.
 
 ## Separate live-host gaps
 
-- **Export initialization ([#687](https://github.com/leancoderkavy/premiere-pro-mcp/issues/687)):** export preflight qualifies readiness as timeline and path checks only (`exporterInitializationChecked:false`, `renderVerified:false`). The reporter demonstrated a CEP AME queue/start-batch delivery route; starting the entire AME queue is now an explicit opt-in. A queue job or accepted start is not a completed render. The reported `exportAsMediaDirect` initialization failure is unresolved on the affected host even when the same sequence renders through the UI.
-- **CEP relink ([#729](https://github.com/leancoderkavy/premiere-pro-mcp/issues/729)):** the default CEP route refuses with the named host-hang cause before calling `changeMediaPath`. Missing paths also refuse before dispatch. This satisfies the reported fail-fast alternative without claiming successful relink. The unsafe opt-in can still hang; a separately capability-gated UXP route has path/online readback but lacks a new affected-host validation.
-- **Rendered effects ([#735](https://github.com/leancoderkavy/premiere-pro-mcp/issues/735)):** component/property receipts explicitly retain `renderVerified:false`. On the reported 26.5.2 host, an effect can exist in the component chain while the renderer ignores it. Generic component readback cannot detect or repair that pixel-level failure. Inspect playback or the actual exported output before delivery; a new applicable host render is still needed.
+- **Export initialization (upstream #687):** export preflight qualifies readiness as timeline and path checks only (`exporterInitializationChecked:false`, `renderVerified:false`). The reporter demonstrated a CEP AME queue/start-batch delivery route; starting the entire AME queue is now an explicit opt-in. A queue job or accepted start is not a completed render. The reported `exportAsMediaDirect` initialization failure is unresolved on the affected host even when the same sequence renders through the UI.
+- **CEP relink (upstream #729):** the default CEP route refuses with the named host-hang cause before calling `changeMediaPath`. Missing paths also refuse before dispatch. This satisfies the reported fail-fast alternative without claiming successful relink. The unsafe opt-in can still hang; a separately capability-gated UXP route has path/online readback but lacks a new affected-host validation.
+- **Rendered effects (upstream #735):** component/property receipts explicitly retain `renderVerified:false`. On the reported 26.5.2 host, an effect can exist in the component chain while the renderer ignores it. Generic component readback cannot detect or repair that pixel-level failure. Inspect playback or the actual exported output before delivery; a new applicable host render is still needed.
 
 Guarded refusal, dispatch receipts and component readback do not demonstrate that the underlying Adobe behaviors are fixed.
 
@@ -50,7 +50,7 @@ Reopen the applicable report when new affected-host evidence, a supported API, o
 
 ## v1.18.6 sweep reconciliation (#773)
 
-The [26.5.1 macOS sweep](https://github.com/leancoderkavy/premiere-pro-mcp/issues/773) includes local changes and reports against the older v1.18.6 tag. Its stated counts are reporter observations, not current catalog or package compatibility counts. This reconciliation describes source changes and remaining validation; no new affected-host sweep was performed.
+The 26.5.1 macOS sweep (upstream #773) includes local changes and reports against the older v1.18.6 tag. Its stated counts are reporter observations, not current catalog or package compatibility counts. This reconciliation describes source changes and remaining validation; no new affected-host sweep was performed.
 
 | Report area | Current disposition | Remaining evidence or action |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ The [26.5.1 macOS sweep](https://github.com/leancoderkavy/premiere-pro-mcp/issue
 
 ### Stored interpolation and rendered curves (#771)
 
-[Issue #771](https://github.com/leancoderkavy/premiere-pro-mcp/issues/771) originally reported identical captured linear, hold and bezier curves on Premiere 26.5.2 es-ES Windows, through CEP and UXP writes. Later in the thread, actual H.264 renders honoured all three curves on both 25.2.3 macOS and 26.5.2 Windows, and the gap was attributed to QE still capture.
+Upstream issue #771 originally reported identical captured linear, hold and bezier curves on Premiere 26.5.2 es-ES Windows, through CEP and UXP writes. Later in the thread, actual H.264 renders honoured all three curves on both 25.2.3 macOS and 26.5.2 Windows, and the gap was attributed to QE still capture.
 
 On 26.5.2 macOS the QE stills turned out to be correct. `exportFramePNG` writes RGBA with straight alpha. At a mid-fade instant, a clip keeps its colours and carries the fade only in alpha: linear, hold and bezier gave alpha 168, 255 and 189 for Opacity 100 → 0 over two seconds. Composited over black, the stills matched the H.264 render of the same frames within 1.5 YAVG (58.0 against 58.4 at mid-ramp). A brightness measurement that ignores alpha reads every mode as unfaded, which reproduces the "identical modes" tables in the issue.
 

@@ -2,8 +2,8 @@
 
 Esta es una traducción asistida por máquina del origen en
 [inglés](en.md); agradecemos la revisión de la comunidad. Úsela junto con el
-[README](../../README.md), que contiene los enlaces de descarga y versiones
-compatibles actuales.
+[README](../../README.md), que contiene la configuración completa de clientes y
+los detalles de instalación desde el código fuente.
 
 <!-- quickstart:section=before-you-start -->
 ## Antes de empezar
@@ -17,19 +17,30 @@ funcionado en un host de Premiere con licencia.
 <!-- quickstart:section=install -->
 ## Instale el servidor y el conector
 
-Para Claude Desktop, instale el paquete `.mcpb` actual y el conector firmado
-separado de Premiere desde la versión actual de GitHub. Reinicie ambas
-aplicaciones.
-
-Para otro cliente MCP, instale el servidor y después el conector CEP:
+El paquete npm está preparado para su publicación, pero aún no se ha publicado.
+Hasta entonces, instale desde el código fuente:
 
 ```bash
-npm install -g @scaleonelab/scale-one-lab-mcp
-scale-one-lab-mcp --install-cep
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
+npm ci
+npm run build
+npm run install-cep
 ```
 
-Configure el cliente para ejecutar `scale-one-lab-mcp`. El README completo
-incluye ejemplos JSON específicos por cliente.
+Configure el cliente con la entrada de ruta absoluta que imprime:
+
+```bash
+node dist/index.js --print-client-config claude
+```
+
+Sustituya `claude` por `cursor`, `vscode` o `codex` para esos clientes. El
+README en inglés contiene los ejemplos completos de cliente y los comandos npm
+para después de la publicación.
+
+Para Claude Desktop, el paquete `.mcpb` y el conector independiente de Premiere
+aún no se han publicado. Cuando se publiquen, instálelos desde la versión
+correspondiente de GitHub y reinicie ambas aplicaciones.
 
 <!-- quickstart:section=prove-connection -->
 ## Compruebe la conexión sin riesgos
@@ -39,10 +50,10 @@ incluye ejemplos JSON específicos por cliente.
 2. En Premiere, elija **Window > Extensions > Scale One Lab MCP**.
    “Running” significa que el puente del panel está disponible; no demuestra
    que se haya completado una edición.
-3. Ejecute la comprobación local:
+3. Ejecute la comprobación local desde el checkout:
 
    ```bash
-   scale-one-lab-mcp --doctor
+   node dist/index.js --doctor
    ```
 
 4. Pida al cliente de IA: `Run verify_premiere_connection. Make no changes.`
@@ -65,13 +76,15 @@ anterior.
 <!-- quickstart:section=remove -->
 ## Elimine el conector
 
-Cierre Premiere por completo y después elimine solamente este conector CEP:
+Cierre Premiere por completo y después elimine solamente este conector CEP
+desde el checkout:
 
 ```bash
-scale-one-lab-mcp --uninstall-cep
+node dist/index.js --uninstall-cep
 ```
 
-Esto deja sin cambios la configuración compartida de depuración de Adobe para
-no interrumpir otras extensiones CEP. Elimine también el servidor MCP de la
-configuración del cliente de IA y desinstale el paquete npm por separado si ya
-no lo utiliza.
+Si instaló el paquete global de npm después de la publicación, use
+`scale-one-lab-mcp --uninstall-cep`. Esto deja sin cambios la configuración
+compartida de depuración de Adobe para no interrumpir otras extensiones CEP.
+Elimine también el servidor MCP de la configuración del cliente de IA y
+desinstale el paquete npm por separado si ya no lo utiliza.

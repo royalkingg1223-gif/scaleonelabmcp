@@ -2,10 +2,11 @@
 
 The `--print-client-config` helper is included in v1.15.1 and later.
 
-The `@scaleonelab/scale-one-lab-mcp` and `adobe-premiere-pro-mcp` npm packages belong to separate
-repositories, but both declare a `scale-one-lab-mcp` command. A command name alone
-does not identify its package. This helper prints a client entry that invokes the
-current Node executable and this copy's server file by absolute path.
+The package name and the executable name are separate concerns. This repository
+declares the `scale-one-lab-mcp` executable in `package.json`, but another package
+can declare the same command name. A command name alone does not identify its
+package. This helper prints a client entry that invokes the current Node executable
+and this copy's server file by absolute path.
 
 From this checkout, after `npm ci` and `npm run build`:
 
@@ -48,9 +49,8 @@ Premiere project, start this project's connector, and ask:
 Configuration output establishes only the command and arguments. Actual client
 discovery, connection, editing, and rendering require separate validation.
 
-Sources checked September 9, 2026:
+Sources checked December 4, 2026:
 
-- [Other package's bin declaration at the inspected commit](https://github.com/hetpatel-11/Adobe_Premiere_Pro_MCP/blob/ee31c3def7c3ca1c68662ea7737a9f8e5a2b634f/package.json)
 - [npm executable mapping](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#bin)
 - [VS Code MCP configuration](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 - [Cursor MCP configuration](https://cursor.com/docs/mcp)
