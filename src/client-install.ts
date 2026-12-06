@@ -1,9 +1,11 @@
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
@@ -24,6 +26,7 @@ export interface ClientInstallOptions {
   homeDir?: string;
   platform?: NodeJS.Platform;
   toolPack?: ClientToolPack;
+  premiereTempDir?: string;
   dryRun?: boolean;
 }
 
@@ -205,23 +208,48 @@ function collectSkillSources(repoRoot: string, client: InstallableClient): Array
   return sources;
 }
 
+function resolveClientBridgeEnv(
+  toolPack: ClientToolPack,
+  explicitTempDir?: string,
+): Record<string, string> {
+  const env: Record<string, string> = { PREMIERE_MCP_TOOL_PACKS: toolPack };
+  const configured = (explicitTempDir ?? process.env.PREMIERE_TEMP_DIR)?.trim();
+  if (configured) {
+    env.PREMIERE_TEMP_DIR = configured;
+    return env;
+  }
+  const defaultBridgeDir = path.join(os.tmpdir(), "premiere-mcp-bridge");
+  try {
+    if (existsSync(defaultBridgeDir) && lstatSync(defaultBridgeDir).isSymbolicLink()) {
+      const resolved = realpathSync(defaultBridgeDir);
+      if (resolved && resolved !== defaultBridgeDir) {
+        env.PREMIERE_TEMP_DIR = resolved;
+      }
+    }
+  } catch {
+    // Keep default omission if default bridge dir cannot be inspected
+  }
+  return env;
+}
+
 function upsertCodexToml(
   existingToml: string,
   nodeExecutable: string,
   serverEntrypoint: string,
-  toolPack: ClientToolPack,
+  clientEnv: Record<string, string>,
 ): string {
   const stripped = existingToml
     .replace(/^\[mcp_servers\.scale-one-lab-mcp(?:\.env)?\][\s\S]*?(?=^\[|\Z)/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trimEnd();
+  const envLines = Object.entries(clientEnv).map(([k, v]) => `${k} = ${JSON.stringify(v)}`);
   const block = [
     "[mcp_servers.scale-one-lab-mcp]",
     `command = ${JSON.stringify(nodeExecutable)}`,
     `args = ${JSON.stringify([serverEntrypoint])}`,
     "",
     "[mcp_servers.scale-one-lab-mcp.env]",
-    `PREMIERE_MCP_TOOL_PACKS = ${JSON.stringify(toolPack)}`,
+    ...envLines,
     "",
   ].join("\n");
   return stripped ? `${stripped}\n\n${block}` : block;
@@ -232,6 +260,7 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
   const homeDir = options.homeDir ?? os.homedir();
   const toolPack = options.toolPack ?? "vom";
   const dryRun = Boolean(options.dryRun);
+  const clientEnv = resolveClientBridgeEnv(toolPack, options.premiereTempDir);
 
   if (!INSTALLABLE_CLIENTS.includes(options.client)) {
     throw new Error(`Unsupported client '${String(options.client)}'. Expected one of: ${INSTALLABLE_CLIENTS.join(", ")}.`);
@@ -283,9 +312,7 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
     existingMcp["scale-one-lab-mcp"] = {
       type: "local",
       command: [options.nodeExecutable, options.serverEntrypoint],
-      environment: {
-        PREMIERE_MCP_TOOL_PACKS: toolPack,
-      },
+      environment: clientEnv,
       enabled: true,
     };
     configObj.mcp = existingMcp;
@@ -347,9 +374,7 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
     existingServers["scale-one-lab-mcp"] = {
       command: options.nodeExecutable,
       args: [options.serverEntrypoint],
-      env: {
-        PREMIERE_MCP_TOOL_PACKS: toolPack,
-      },
+      env: clientEnv,
     };
     configObj.mcpServers = existingServers;
 
@@ -381,7 +406,7 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
   const configPath = path.join(codexDir, "config.toml");
   const skillsDir = path.join(codexDir, "skills");
   const existingToml = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
-  const updatedToml = upsertCodexToml(existingToml, options.nodeExecutable, options.serverEntrypoint, toolPack);
+  const updatedToml = upsertCodexToml(existingToml, options.nodeExecutable, options.serverEntrypoint, clientEnv);
   if (!dryRun) {
     writeFileAtomicWithBackup(configPath, updatedToml);
   }

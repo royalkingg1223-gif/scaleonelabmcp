@@ -68,6 +68,7 @@ describe("cross-client bundle installer", () => {
       nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
       serverEntrypoint: "C:\\repo\\dist\\index.js",
       platform: "win32",
+      premiereTempDir: "C:\\Users\\editor\\.ppro-mcp-bridge",
     });
     expect(applied.ok).toBe(true);
     expect(applied.repairedConfigIssues).toEqual(
@@ -84,7 +85,10 @@ describe("cross-client bundle installer", () => {
     expect(updated.mcp["scale-one-lab-mcp"]).toEqual({
       type: "local",
       command: ["C:\\Program Files\\nodejs\\node.exe", "C:\\repo\\dist\\index.js"],
-      environment: { PREMIERE_MCP_TOOL_PACKS: "vom" },
+      environment: {
+        PREMIERE_MCP_TOOL_PACKS: "vom",
+        PREMIERE_TEMP_DIR: "C:\\Users\\editor\\.ppro-mcp-bridge",
+      },
       enabled: true,
     });
     expect(existsSync(path.join(openCodeDir, "skills", "vom-short", "SKILL.md"))).toBe(true);
