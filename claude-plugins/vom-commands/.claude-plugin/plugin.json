@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "vom-commands",
+  "displayName": "Scale One Lab VOM Commands",
+  "version": "1.32.0",
+  "description": "One-shot Video Ops Manager (VOM) workflows and scoped MCP tools for Premiere Pro, DaVinci Resolve, and CapCut.",
+  "author": {
+    "name": "Scale One Lab",
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp"
+  },
+  "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "repository": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "license": "MIT",
+  "keywords": ["scale-one-lab", "vom", "premiere-pro", "video-editing", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

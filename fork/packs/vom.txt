@@ -1,0 +1,18 @@
+# VOM workflow: connection gate, state readback, sequence info, transcript/word edits, silence removal, captions, audio levels/loudness, markers, backup, save, export.
+verify_premiere_connection
+get_premiere_state
+get_sequence_structure
+transcribe_audio
+plan_filler_word_removal
+detect_silence
+ripple_remove_timeline_ranges
+plan_captions
+create_caption_track
+multiple_undo
+manage_track_state_uxp
+adjust_audio_levels
+analyze_loudness
+add_markers_batch
+create_project_backup
+save_project
+export_sequence

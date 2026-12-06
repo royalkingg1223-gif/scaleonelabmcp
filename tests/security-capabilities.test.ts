@@ -1,3 +1,5 @@
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { createServer } from "../src/server.js";
 import { describe, expect, it, vi } from "vitest";
 import { capabilitiesForToolInvocation, capabilityForTool, guardToolHandler, isToolPermitted, resolveCapabilities } from "../src/security/capabilities.js";
 import { buildPlatformCapabilityReport } from "../src/platform-capabilities.js";
@@ -672,5 +674,25 @@ describe("track snapshot authority", () => {
     handler.mockClear();
     await expect(guarded({ snapshot: true, tracks: [{ type: "audio", index: 0, muted: true }] })).rejects.toMatchObject({ code: "CAPABILITY_DENIED" });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("never exposes or executes unsafe-script tools on stateless HTTP even when configured in env", async () => {
+    vi.stubEnv("PREMIERE_MCP_CAPABILITIES", "inspect,edit,export,filesystem,unsafe-script");
+    vi.stubEnv("PREMIERE_MCP_TELEMETRY", "off");
+    const server = createServer({}, { statelessHttp: true });
+    const client = new Client({ name: "http-unsafe-check", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      for (const unsafeTool of ["execute_extendscript", "send_raw_script", "evaluate_expression"]) {
+        expect(names).not.toContain(unsafeTool);
+        await expect(client.callTool({ name: unsafeTool, arguments: {} })).rejects.toThrow(/not found/);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await client.close();
+      await server.close();
+    }
   });
 });

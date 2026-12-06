@@ -81,4 +81,39 @@ describe("workflow tool packs", () => {
     expect(unknownExplicitTools(selection, ["get_project_info", "ping"])).toEqual(["nope_tool"]);
     expect(unknownExplicitTools(resolveToolPacks(undefined, "default"), [])).toEqual([]);
   });
+
+  it("provides the curated vom pack covering editorial, audio, captions, backup, and export without unsafe tools", () => {
+    const selection = resolveToolPacks("vom", "explicit");
+    expect(selection).toMatchObject({
+      source: "explicit",
+      selected: ["vom"],
+      fullCatalog: false,
+    });
+    for (const toolName of [
+      "verify_premiere_connection",
+      "get_premiere_state",
+      "get_sequence_structure",
+      "transcribe_audio",
+      "plan_filler_word_removal",
+      "detect_silence",
+      "ripple_remove_timeline_ranges",
+      "plan_captions",
+      "create_caption_track",
+      "multiple_undo",
+      "manage_track_state_uxp",
+      "adjust_audio_levels",
+      "analyze_loudness",
+      "add_markers_batch",
+      "create_project_backup",
+      "save_project",
+      "export_sequence",
+    ]) {
+      expect(isToolInSelectedPacks(toolName, selection), toolName).toBe(true);
+    }
+    for (const withheld of ["execute_extendscript", "send_raw_script", "evaluate_expression", "create_bin"]) {
+      expect(isToolInSelectedPacks(withheld, selection), withheld).toBe(false);
+    }
+    const report = buildToolPackReport(selection);
+    expect(report.available.map((pack) => pack.name)).toContain("vom");
+  });
 });

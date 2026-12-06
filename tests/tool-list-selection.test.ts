@@ -81,4 +81,26 @@ describe("PREMIERE_MCP_TOOL_LIST", () => {
     const names = await listToolNames(cleanup.join(","));
     expect(names).toEqual([...cleanup, "ping", "get_capabilities"].sort());
   });
+
+  it("ships fork/packs/vom.txt matching the curated vom workflow pack without unsafe scripting", async () => {
+    const vomFileTools = readPackFile("fork/packs/vom.txt");
+    expect(vomFileTools.length).toBeGreaterThanOrEqual(10);
+    expect(vomFileTools.length).toBeLessThanOrEqual(20);
+    expect(new Set(vomFileTools).size).toBe(vomFileTools.length);
+    const selection = resolveToolSelection({ timeoutMs: 50 }, { toolList: vomFileTools.join(",") });
+    expect(selection.explicitTools).toEqual(vomFileTools);
+
+    vi.stubEnv("PREMIERE_MCP_CAPABILITIES", "inspect,edit,export,filesystem,unsafe-script");
+    try {
+      const cepVomTools = await listToolNames("", "vom");
+      expect(cepVomTools).toEqual(
+        [...vomFileTools.filter((name) => !name.endsWith("_uxp")), "ping", "get_capabilities"].sort(),
+      );
+      expect(cepVomTools).not.toContain("execute_extendscript");
+      expect(cepVomTools).not.toContain("send_raw_script");
+      expect(cepVomTools).not.toContain("evaluate_expression");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

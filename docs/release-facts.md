@@ -20,7 +20,7 @@ or listed in a marketplace.
 | Default profile with UXP | 549 |
 | Tool modules | 72 |
 | MCP resources | 4 |
-| Guided workflows | 29 |
+| Guided workflows | 35 |
 | Premiere compatibility target | 2020–2026 |
 | UXP minimum | 25.6.0 |
 | Node.js minimum | 20.19.0 |

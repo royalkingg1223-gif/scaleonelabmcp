@@ -176,6 +176,54 @@ export const WORKFLOW_CATALOG = [
     summary: "Review caller-proposed footage against dialogue, reasons and alternatives, approve non-overlapping video-only placements, then inspect occupancy in a fresh edit-plan preview.",
     recommendedTools: ["review_broll_placements", "preview_edit_plan"],
   },
+  {
+    id: "vom-short",
+    promptName: "vom-short",
+    title: "Build a 9:16 VOM Short (<= 90 s)",
+    summary: "Preview first, wait for explicit confirmation, then build a vertical 9:16 Short that starts cleanly on the first spoken word, ends cleanly after the last word, respects a 90 s max duration, adds Reels safe-zone captions and top-right logo placement, applies 40 ms crossfades where needed, and hits -14 LUFS / -1 dBTP.",
+    recommendedTools: ["verify_premiere_connection", "get_sequence_structure", "rank_short_form_candidates", "plan_filler_word_removal", "detect_silence", "auto_reframe_sequence", "plan_captions", "check_caption_safe_zone", "create_caption_track", "add_audio_transition_to_clip", "analyze_loudness", "normalize_loudness_file", "export_sequence"],
+    promptNotes: "Preview the planned cuts, 9:16 framing, Reels caption safe-zone geometry, top-right logo position, <= 90 s bounds, 40 ms audio crossfades, and target loudness (-14 LUFS / -1 dBTP) first. Wait for explicit user confirmation before executing mutations or applying cuts, then verify readback.",
+  },
+  {
+    id: "vom-split-90s",
+    promptName: "vom-split-90s",
+    title: "Split long edit into <= 90 s parts",
+    summary: "Preview segment boundaries along natural spoken pauses and punctuation, confirm with the user, then split into <= 90 s sequences ready for review or export.",
+    recommendedTools: ["verify_premiere_connection", "get_sequence_structure", "rank_short_form_candidates", "plan_chapter_markers", "preview_edit_plan", "apply_edit_plan", "export_sequence"],
+    promptNotes: "Always preview proposed split timestamps (strictly <= 90 s per segment on complete sentences) and wait for confirmation before applying sequence splits.",
+  },
+  {
+    id: "vom-jcut",
+    promptName: "vom-jcut",
+    title: "Create J-cut audio leads with crossfades",
+    summary: "Preview J-cut audio lead offsets and 40 ms qsin/constant-power audio crossfades across visual cuts, confirm before writing, and verify resulting track bounds.",
+    recommendedTools: ["verify_premiere_connection", "get_sequence_structure", "preview_extended_edit_plan", "apply_extended_edit_plan", "add_audio_transition_to_clip", "verify_timeline_postconditions"],
+    promptNotes: "Keep dialogue rhythm natural; preserve breaths and add 40 ms audio crossfades on cut boundaries to eliminate ticks. Preview J-cut offsets and confirm before mutating.",
+  },
+  {
+    id: "vom-captions",
+    promptName: "vom-captions",
+    title: "Generate safe-zone VOM captions",
+    summary: "Preview verbatim transcript timing, safe-zone check, and formatting violations first; confirm before creating a native caption track or graphic overlays with readback and undo count tracking.",
+    recommendedTools: ["transcribe_audio", "get_clip_transcript_uxp", "plan_captions", "check_captions", "check_caption_safe_zone", "create_caption_track", "multiple_undo", "manage_track_state_uxp"],
+    promptNotes: "Preview the caption plan and safe-zone report first, confirm before creating the caption track (noting elevenlabs confirm_upload when transcribe_audio uploads), then verify readback.",
+  },
+  {
+    id: "vom-loudness",
+    promptName: "vom-loudness",
+    title: "Lock VOM loudness to -14 LUFS / -1 dBTP",
+    summary: "Measure integrated loudness and true peak first, preview proposed gain or normalization to -14 LUFS / -1 dBTP with 40 ms crossfades on edit boundaries, confirm before applying, and re-measure to verify tolerance.",
+    recommendedTools: ["analyze_loudness", "normalize_loudness_file", "adjust_audio_levels", "add_audio_transition_to_clip", "get_sequence_structure"],
+    promptNotes: "Never guess gain or assume loudness passed from a zero exit code. Measure before and re-measure with analyze_loudness after adjustment to prove -14 LUFS / -1 dBTP compliance; preview and confirm first.",
+  },
+  {
+    id: "vom-broll-markers",
+    promptName: "vom-broll-markers",
+    title: "Preview and place B-roll timeline markers",
+    summary: "Review transcript topic changes and candidate B-roll placements first, confirm marker points with the user, then place batch markers and verify with list_markers.",
+    recommendedTools: ["get_sequence_structure", "review_broll_placements", "plan_chapter_markers", "add_markers_batch", "list_markers"],
+    promptNotes: "Preview proposed marker timestamps, labels, and colours first. Only call add_markers_batch after confirmation, then verify with list_markers.",
+  },
 ] as const;
 
 export const WORKFLOW_RESOURCE = JSON.stringify(
@@ -200,7 +248,7 @@ const commonArgs = {
 };
 
 export const WORKFLOW_PROMPTS = WORKFLOW_CATALOG.map((workflow) => ({
-  name: `premiere-${workflow.id}`,
+  name: "promptName" in workflow && workflow.promptName ? workflow.promptName : `premiere-${workflow.id}`,
   title: workflow.title,
   description: workflow.summary,
   argsSchema: commonArgs,

@@ -4,7 +4,10 @@ import {
   collectLocalDoctor,
   createDoctorRepairPlan,
   createSupportBundle,
+  detectInstalledEditors,
   renderDoctorHuman,
+  renderSetupHuman,
+  type SetupReport,
 } from "../src/diagnostics.js";
 
 describe("non-technical diagnostics", () => {
@@ -144,5 +147,85 @@ describe("non-technical diagnostics", () => {
     expect(report.components.find((item) => item.id === "uxp_bridge")).toMatchObject({ state: "ready" });
     expect(JSON.stringify(report)).not.toContain("secret");
     expect(renderDoctorHuman(report)).toContain("Scale One Lab MCP local check: ready");
+  });
+
+  it("detects Premiere Pro, DaVinci Resolve, and CapCut on Windows without exposing paths", () => {
+    const report = collectLocalDoctor({
+      platform: "win32",
+      nodeVersion: "v24.0.0",
+      environment: {
+        APPDATA: "C:\\Users\\PrivateUser\\AppData\\Roaming",
+        LOCALAPPDATA: "C:\\Users\\PrivateUser\\AppData\\Local",
+        ProgramFiles: "C:\\Program Files",
+      },
+      exists: (file) =>
+        file.endsWith("manifest.xml")
+        || file === "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2026\\Adobe Premiere Pro.exe"
+        || file === "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe"
+        || file === "C:\\Users\\PrivateUser\\AppData\\Local\\CapCut\\Apps\\CapCut.exe",
+      readDir: (dir) => (dir === "C:\\Program Files\\Adobe" ? ["Adobe Premiere Pro 2026"] : []),
+    });
+
+    expect(report.editors).toEqual([
+      { id: "premiere", name: "Adobe Premiere Pro", installed: true, connectorSupport: "cep_and_uxp" },
+      { id: "resolve", name: "DaVinci Resolve", installed: true, connectorSupport: "python_studio_scripting" },
+      { id: "capcut", name: "CapCut", installed: true, connectorSupport: "draft_json_adapter" },
+    ]);
+    const serialized = JSON.stringify(report);
+    expect(serialized).not.toContain("PrivateUser");
+    expect(serialized).not.toContain("Program Files");
+    const human = renderDoctorHuman(report);
+    expect(human).toContain("Editors detected: Adobe Premiere Pro, DaVinci Resolve, CapCut");
+    expect(human).toContain("Window > Extensions > Scale One Lab MCP");
+  });
+
+  it("detects macOS editors and never inspects unknown Linux paths", () => {
+    const macEditors = detectInstalledEditors({
+      platform: "darwin",
+      environment: { HOME: "/Users/example" },
+      exists: (file) => file === "/Applications/Adobe Premiere Pro 2025/Adobe Premiere Pro 2025.app"
+        || file === "/Applications/CapCut.app",
+      readDir: (dir) => (dir === "/Applications" ? ["Adobe Premiere Pro 2025", "CapCut.app"] : []),
+    });
+    expect(macEditors).toEqual([
+      { id: "premiere", name: "Adobe Premiere Pro", installed: true, connectorSupport: "cep_and_uxp" },
+      { id: "resolve", name: "DaVinci Resolve", installed: false, connectorSupport: "python_studio_scripting" },
+      { id: "capcut", name: "CapCut", installed: true, connectorSupport: "draft_json_adapter" },
+    ]);
+
+    const linuxEditors = detectInstalledEditors({
+      platform: "linux",
+      environment: {},
+      exists: () => { throw new Error("must not inspect unknown paths on linux"); },
+      readDir: () => { throw new Error("must not list unknown directories on linux"); },
+    });
+    expect(linuxEditors.every((editor) => editor.installed === false)).toBe(true);
+  });
+
+  it("renders a privacy-safe human setup summary with plain-English next steps", () => {
+    const doctor = collectLocalDoctor({
+      platform: "win32",
+      nodeVersion: "v24.0.0",
+      environment: { APPDATA: "C:\\Users\\PrivateUser\\AppData\\Roaming" },
+      exists: (file) => file.endsWith("manifest.xml"),
+    });
+    const setupReport: SetupReport = {
+      schemaVersion: "scale-one-lab-mcp.setup.v1",
+      ok: true,
+      dryRun: false,
+      platform: "win32",
+      action: "already_installed",
+      verified: true,
+      editors: doctor.editors,
+      doctor,
+      nextSteps: [
+        "Open a project and choose Window > Extensions > Scale One Lab MCP inside Premiere Pro.",
+      ],
+    };
+
+    const output = renderSetupHuman(setupReport);
+    expect(output).toContain("Scale One Lab MCP setup: ready (already installed)");
+    expect(output).toContain("Window > Extensions > Scale One Lab MCP");
+    expect(output).not.toContain("PrivateUser");
   });
 });

@@ -11,16 +11,32 @@ import path from "path";
 import { UxpWebSocketBridge } from "./bridge/uxp-websocket-bridge.js";
 import { resolvePremiereBridgeMode } from "./bridge/transport-selection.js";
 import {
+  buildSetupNextSteps,
   collectLocalDoctor,
   createDoctorRepairPlan,
   createSupportBundle,
   renderDoctorHuman,
+  renderSetupHuman,
+  type SetupReport,
 } from "./diagnostics.js";
 import { applyDoctorRepairPlan } from "./doctor-repairs.js";
 import { readEnvValue } from "./env-config.js";
 import { createLazyUxpStart, LazyUxpStart } from "./uxp-lazy-start.js";
+import { randomBytes, randomUUID } from "node:crypto";
 import { compareVersions, fetchLatestNpmVersion } from "./update.js";
 import { parseClientConfigAction, renderClientConfig } from "./client-config.js";
+import {
+  CLIENT_TOOL_PACKS,
+  INSTALLABLE_CLIENTS,
+  installClientBundle,
+  type ClientToolPack,
+  type InstallableClient,
+} from "./client-install.js";
+import { findStoredDevice, listPairedDevices, revokeLocalDevice, savePairedDevice } from "./remote/device-store.js";
+import { createScopedVomRunner } from "./remote/scoped-tool-runner.js";
+import { RelayAgentSession, validateRelayWebSocketUrl } from "./remote/relay-client.js";
+import { inspectResolveEnvironment, runResolveTool } from "./adapters/resolve-adapter.js";
+import { inspectCapCutEnvironment, runCapCutTool } from "./adapters/capcut-adapter.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -150,12 +166,75 @@ try {
   process.exit(1);
 }
 
-if (args.includes("--help") || args.includes("-h")) {
+function formatCepScriptInvocation(options: {
+  uninstall?: boolean;
+  diagnose?: boolean;
+  afterEffects?: boolean;
+  platform: NodeJS.Platform;
+}): { command: string; args: string[]; isWindows: boolean; scriptPath: string } {
+  const isWindows = options.platform === "win32";
+  const diagnose = Boolean(options.diagnose);
+  const uninstall = Boolean(options.uninstall);
+  const afterEffects = Boolean(options.afterEffects);
+  const scriptPath = path.join(
+    projectRoot,
+    "scripts",
+    isWindows ? "install-cep.ps1" : "install-cep.sh",
+  );
+  if (isWindows) {
+    const powershellArgs = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath];
+    if (diagnose) powershellArgs.push("-Diagnose");
+    if (uninstall) {
+      powershellArgs[4] = path.join(projectRoot, "scripts", "uninstall-cep.ps1");
+    }
+    if (afterEffects) powershellArgs.push("-ConnectorHost", "AfterEffects");
+    return { command: "powershell.exe", args: powershellArgs, isWindows: true, scriptPath };
+  }
+  const macosScriptPath = uninstall
+    ? path.join(projectRoot, "scripts", "uninstall-cep.sh")
+    : scriptPath;
+  const connectorArgs = [macosScriptPath, uninstall ? "--user" : diagnose ? "--diagnose" : "--copy"];
+  if (afterEffects) connectorArgs.push("--after-effects");
+  return { command: "bash", args: connectorArgs, isWindows: false, scriptPath: macosScriptPath };
+}
+
+function runCepConnectorScript(options: {
+  uninstall?: boolean;
+  diagnose?: boolean;
+  afterEffects?: boolean;
+  stdio: "inherit" | "pipe";
+}): void {
+  const spec = formatCepScriptInvocation({ ...options, platform: process.platform });
+  if (options.stdio === "inherit") {
+    execFileSync(spec.command, spec.args, { stdio: "inherit", cwd: projectRoot });
+  } else {
+    execFileSync(spec.command, spec.args, {
+      stdio: "pipe",
+      cwd: projectRoot,
+      encoding: "utf-8",
+      windowsHide: true,
+    });
+  }
+}
+
+if (args.includes("--help") || args.includes("-h") || (args.length === 1 && args[0] === "help")) {
   console.log(`
 scale-one-lab-mcp — Scale One Lab MCP server for Adobe Premiere Pro (451 default-profile tools)
 
 Usage:
   scale-one-lab-mcp              Start the MCP server (stdio transport)
+  scale-one-lab-mcp setup [--editor <premiere|resolve|capcut>] [--client <opencode|claude|codex>] [--pack <vom|essential|full>] [--json] [--dry-run] [--force]
+                                 Verify or install editor connectors, detect Premiere/Resolve/CapCut, or wire an AI client bundle
+  scale-one-lab-mcp --install-client <opencode|claude|codex> [--pack <vom|essential|full>] [--dry-run] [--json]
+                                 Install local MCP config, VOM skills, and OpenCode slash commands for a coding agent client
+  scale-one-lab-mcp doctor [--json] [--plan-fixes] [--apply-fixes [--confirm-premiere-closed]]
+                                 Check local install, detected editors, and configuration
+  scale-one-lab-mcp connect [--relay <wss://url>] [--pair] [--dry-run] [--json]
+                                 Connect outbound WebSocket to a pairing relay for Grok / remote VOM calls
+  scale-one-lab-mcp devices <list|revoke <deviceId>> [--json]
+                                 List or revoke paired relay devices cleanly
+  scale-one-lab-mcp call <tool> [--editor <premiere|resolve|capcut>] [--json <argsJson>]
+                                 Run a single VOM-allowlisted tool directly and print receipt JSON
   scale-one-lab-mcp --install-cep   Install the CEP plugin into Premiere Pro
   scale-one-lab-mcp --uninstall-cep Remove this CEP plugin from Premiere Pro
   scale-one-lab-mcp --diagnose-cep  Check the CEP install, debug keys, and Premiere signature logs
@@ -168,17 +247,26 @@ Usage:
   scale-one-lab-mcp --doctor --apply-fixes Apply only safe planned local fixes; requires explicit Premiere-closed confirmation where needed
   scale-one-lab-mcp --doctor --apply-fixes --confirm-premiere-closed Confirm Premiere is fully closed before a connector repair
   scale-one-lab-mcp --support-bundle  Print a privacy-safe, machine-readable support bundle
-  scale-one-lab-mcp --print-client-config <claude|cursor|vscode|codex> [--fast] Print configuration for this installed copy; --fast selects essential tools; writes no files
+  scale-one-lab-mcp --print-client-config <claude|cursor|vscode|codex|opencode> [--fast] Print configuration for this installed copy; --fast selects essential tools; writes no files
   scale-one-lab-mcp --check-update    Check npm for a newer released local server
   scale-one-lab-mcp --update          Update an npm global install and refresh the CEP connector
   scale-one-lab-mcp --help          Show this help message
   scale-one-lab-mcp --version       Show version
 
+Examples:
+  scale-one-lab-mcp setup --dry-run --json
+  scale-one-lab-mcp doctor --json
+  scale-one-lab-mcp --print-client-config claude
+
+Exit codes:
+  0  Command succeeded (or dry-run plan completed)
+  1  Invalid command/options, setup or verification failure, or runtime error
+
 Environment variables:
   PREMIERE_TEMP_DIR     Shared temp directory (default: OS temp + /premiere-mcp-bridge)
   PREMIERE_TIMEOUT_MS   Command timeout in ms (default: 30000)
   PREMIERE_MCP_CAPABILITIES  Comma-separated authority profile
-  PREMIERE_MCP_TOOL_PACKS    Comma-separated discovery packs: full, essential, inspection, delivery, captions
+  PREMIERE_MCP_TOOL_PACKS    Comma-separated discovery packs: full, essential, inspection, delivery, captions, assistant-edit, intake, vom
   PREMIERE_MCP_SCHEMA_PROFILE  full (default) or compact; compact drops the per-tool host guards from tools/list and adds set_session_guard
   PREMIERE_MCP_TOOL_LIST     Comma-separated tool names to list (unions with the packs; ping and get_capabilities stay listed; an unknown name is a startup error)
   PREMIERE_MCP_DEBUG    Set to 1/true to enable verbose stderr diagnostics
@@ -211,10 +299,11 @@ if (args.includes("--version") || args.includes("-v")) {
   process.exit(0);
 }
 
+const doctorCommandRequested = args[0] === "doctor" || args.includes("--doctor");
 const doctorPlanRequested = args.includes("--plan-fixes");
 const doctorApplyRequested = args.includes("--apply-fixes");
 const premiereClosedConfirmed = args.includes("--confirm-premiere-closed");
-if ((doctorPlanRequested || doctorApplyRequested) && !args.includes("--doctor")) {
+if ((doctorPlanRequested || doctorApplyRequested) && !doctorCommandRequested) {
   console.error("--plan-fixes and --apply-fixes require --doctor.");
   process.exit(1);
 }
@@ -227,7 +316,22 @@ if (premiereClosedConfirmed && !doctorApplyRequested) {
   process.exit(1);
 }
 
-if (args.includes("--doctor") || args.includes("--support-bundle")) {
+if (doctorCommandRequested || args.includes("--support-bundle")) {
+  const allowedDoctorFlags = new Set([
+    "doctor",
+    "--doctor",
+    "--support-bundle",
+    "--json",
+    "--plan-fixes",
+    "--apply-fixes",
+    "--confirm-premiere-closed",
+  ]);
+  const invalidDoctorArg = args.find((arg) => !allowedDoctorFlags.has(arg));
+  if (invalidDoctorArg) {
+    const errorMessage = `Unknown option for doctor: ${invalidDoctorArg}. Run 'scale-one-lab-mcp --help' for usage.`;
+    console.error(args.includes("--json") ? JSON.stringify({ ok: false, error: errorMessage }) : errorMessage);
+    process.exit(1);
+  }
   if (args.includes("--support-bundle") && (doctorPlanRequested || doctorApplyRequested)) {
     console.error("--support-bundle cannot be combined with --plan-fixes or --apply-fixes.");
     process.exit(1);
@@ -265,6 +369,250 @@ if (args.includes("--doctor") || args.includes("--support-bundle")) {
   process.exit(0);
 }
 
+function runInstallClientAndExit(
+  client: InstallableClient,
+  pack: ClientToolPack,
+  dryRun: boolean,
+  wantsJson: boolean,
+): never {
+  try {
+    const result = installClientBundle({
+      client,
+      repoRoot: projectRoot,
+      nodeExecutable: process.execPath,
+      serverEntrypoint: __filename,
+      toolPack: pack,
+      dryRun,
+    });
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } else {
+      console.log(`${dryRun ? "Dry-run plan" : "Installed"} ${result.client} bundle (${result.toolPack} pack):`);
+      console.log(`  Config: ${result.configPath}`);
+      console.log(`  Skills (${result.installedSkills.length}): ${result.skillsDir}`);
+      if (result.commandsDir) {
+        console.log(`  Commands (${result.installedCommands.length}): ${result.commandsDir}`);
+      }
+      if (result.repairedConfigIssues.length > 0) {
+        console.log(`  Repairs: ${result.repairedConfigIssues.join("; ")}`);
+      }
+      for (const [idx, step] of result.nextSteps.entries()) {
+        console.log(`  ${idx + 1}. ${step}`);
+      }
+    }
+    process.exit(0);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Client bundle installation failed.";
+    console.error(wantsJson ? JSON.stringify({ ok: false, error: msg }) : msg);
+    process.exit(1);
+  }
+}
+
+function parseClientPackValue(value: string | undefined, fail: (msg: string) => never): ClientToolPack {
+  if (value && CLIENT_TOOL_PACKS.includes(value as ClientToolPack)) return value as ClientToolPack;
+  return fail(`Invalid --pack value. Expected one of: ${CLIENT_TOOL_PACKS.join(", ")}.`);
+}
+
+function parseClientNameValue(value: string | undefined, fail: (msg: string) => never): InstallableClient {
+  if (value && INSTALLABLE_CLIENTS.includes(value as InstallableClient)) return value as InstallableClient;
+  return fail(`Invalid client value. Expected one of: ${INSTALLABLE_CLIENTS.join(", ")}.`);
+}
+
+if (args[0] === "--install-client") {
+  const wantsJson = args.includes("--json");
+  const dryRun = args.includes("--dry-run");
+  const failInstall = (msg: string): never => {
+    console.error(wantsJson ? JSON.stringify({ ok: false, error: msg }) : msg);
+    process.exit(1);
+  };
+  let pack: ClientToolPack = "vom";
+  let clientArg: string | undefined;
+  for (let i = 1; i < args.length; i++) {
+    const token = args[i];
+    if (token === "--json" || token === "--dry-run") continue;
+    if (token === "--pack") {
+      pack = parseClientPackValue(args[i + 1], failInstall);
+      i++;
+    } else if (token.startsWith("--pack=")) {
+      pack = parseClientPackValue(token.slice("--pack=".length), failInstall);
+    } else if (!token.startsWith("-") && clientArg === undefined) {
+      clientArg = token;
+    } else {
+      failInstall(`Unknown option for --install-client: ${token}. Run 'scale-one-lab-mcp --help' for usage.`);
+    }
+  }
+  const client = parseClientNameValue(clientArg, failInstall);
+  runInstallClientAndExit(client, pack, dryRun, wantsJson);
+}
+
+if (args[0] === "setup") {
+  const setupJson = args.includes("--json");
+  const setupDryRun = args.includes("--dry-run");
+  const setupForce = args.includes("--force");
+  let setupEditor: "premiere" | "resolve" | "capcut" = "premiere";
+  let setupClient: InstallableClient | undefined;
+  let setupPack: ClientToolPack = "vom";
+  const failSetup = (message: string): never => {
+    if (setupJson) {
+      console.error(JSON.stringify({
+        ok: false,
+        schemaVersion: "scale-one-lab-mcp.setup.v1",
+        error: message,
+      }));
+    } else {
+      console.error(message);
+    }
+    process.exit(1);
+  };
+
+  const parseSetupEditor = (value: string | undefined): "premiere" | "resolve" | "capcut" => {
+    if (value === "premiere" || value === "resolve" || value === "capcut") return value;
+    return failSetup("Invalid --editor value for setup. Expected premiere, resolve, or capcut.");
+  };
+
+  for (let i = 1; i < args.length; i++) {
+    const token = args[i];
+    if (token === "--json" || token === "--dry-run" || token === "--force") continue;
+    if (token === "--editor") {
+      setupEditor = parseSetupEditor(args[i + 1]);
+      i++;
+    } else if (token.startsWith("--editor=")) {
+      setupEditor = parseSetupEditor(token.slice("--editor=".length));
+    } else if (token === "--client") {
+      setupClient = parseClientNameValue(args[i + 1], failSetup);
+      i++;
+    } else if (token.startsWith("--client=")) {
+      setupClient = parseClientNameValue(token.slice("--client=".length), failSetup);
+    } else if (token === "--pack") {
+      setupPack = parseClientPackValue(args[i + 1], failSetup);
+      i++;
+    } else if (token.startsWith("--pack=")) {
+      setupPack = parseClientPackValue(token.slice("--pack=".length), failSetup);
+    } else {
+      failSetup(`Unknown option for setup: ${token}. Run 'scale-one-lab-mcp --help' for usage.`);
+    }
+  }
+
+  if (setupClient) {
+    runInstallClientAndExit(setupClient, setupPack, setupDryRun, setupJson);
+  }
+
+  if (setupEditor === "resolve") {
+    const resolveStatus = inspectResolveEnvironment();
+    const payload = {
+      schemaVersion: "scale-one-lab-mcp.setup.v1",
+      ok: true,
+      editor: "resolve",
+      dryRun: setupDryRun,
+      platform: process.platform,
+      ...resolveStatus,
+    };
+    if (setupJson) {
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    } else {
+      console.log(`DaVinci Resolve adapter: ${resolveStatus.ready ? "ready" : "needs attention"}`);
+      for (const [idx, step] of resolveStatus.nextSteps.entries()) {
+        console.log(`  ${idx + 1}. ${step}`);
+      }
+    }
+    process.exit(0);
+  }
+
+  if (setupEditor === "capcut") {
+    const capcutStatus = inspectCapCutEnvironment();
+    const payload = {
+      schemaVersion: "scale-one-lab-mcp.setup.v1",
+      ok: true,
+      editor: "capcut",
+      dryRun: setupDryRun,
+      platform: process.platform,
+      ...capcutStatus,
+    };
+    if (setupJson) {
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    } else {
+      console.log(`CapCut draft adapter: ${capcutStatus.ready ? "ready (dry-run default)" : "needs attention"}`);
+      for (const [idx, step] of capcutStatus.nextSteps.entries()) {
+        console.log(`  ${idx + 1}. ${step}`);
+      }
+    }
+    process.exit(0);
+  }
+
+  if (process.platform !== "win32" && process.platform !== "darwin") {
+    failSetup(`CEP installation is supported only on Windows and macOS (current platform: ${process.platform}).`);
+  }
+
+  let doctorReport = collectLocalDoctor();
+  let diagnoseOk = false;
+  try {
+    runCepConnectorScript({ diagnose: true, stdio: "pipe" });
+    diagnoseOk = true;
+  } catch {
+    diagnoseOk = false;
+  }
+
+  const connectorReady = doctorReport.components.some(
+    (component) => component.id === "premiere_connector" && component.state === "ready",
+  );
+  const needsInstall = setupForce || !connectorReady || !diagnoseOk;
+
+  let action: SetupReport["action"];
+  let verified = false;
+
+  if (!needsInstall) {
+    action = "already_installed";
+    verified = true;
+  } else if (setupDryRun) {
+    action = "would_install";
+    verified = connectorReady && diagnoseOk;
+  } else {
+    try {
+      runCepConnectorScript({ diagnose: false, stdio: "pipe" });
+    } catch {
+      failSetup("CEP setup failed while installing the Premiere Pro connector. Run 'scale-one-lab-mcp --install-cep' for detailed installer output.");
+    }
+    try {
+      runCepConnectorScript({ diagnose: true, stdio: "pipe" });
+    } catch {
+      failSetup("CEP setup failed during post-install verification. Run 'scale-one-lab-mcp --diagnose-cep' for detailed diagnostics.");
+    }
+    doctorReport = collectLocalDoctor();
+    const verifiedAfterInstall = doctorReport.components.some(
+      (component) => component.id === "premiere_connector" && component.state === "ready",
+    );
+    if (!verifiedAfterInstall) {
+      failSetup("CEP setup failed: Premiere Connector manifest was not found after installation.");
+    }
+    action = setupForce ? "reinstalled" : "installed";
+    verified = true;
+  }
+
+  const nextSteps = buildSetupNextSteps({
+    dryRun: setupDryRun,
+    action,
+    verified,
+    editors: doctorReport.editors,
+  });
+  const setupReport: SetupReport = {
+    schemaVersion: "scale-one-lab-mcp.setup.v1",
+    ok: true,
+    dryRun: setupDryRun,
+    platform: process.platform,
+    action,
+    verified,
+    editors: doctorReport.editors,
+    doctor: doctorReport,
+    nextSteps,
+  };
+  if (setupJson) {
+    process.stdout.write(`${JSON.stringify(setupReport, null, 2)}\n`);
+  } else {
+    console.log(renderSetupHuman(setupReport));
+  }
+  process.exit(0);
+}
+
 const cepActions = [
   "--install-cep", "--uninstall-cep", "--diagnose-cep",
   "--install-after-effects-cep", "--uninstall-after-effects-cep", "--diagnose-after-effects-cep",
@@ -291,46 +639,285 @@ if (cepActions.length === 1) {
     );
     process.exit(1);
   }
-  const scriptPath = path.join(
-    projectRoot,
-    "scripts",
-    isWindows ? "install-cep.ps1" : "install-cep.sh",
-  );
+  const spec = formatCepScriptInvocation({ uninstall, diagnose, afterEffects, platform: process.platform });
   try {
-    if (isWindows) {
-      const powershellArgs = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath];
-      if (diagnose) powershellArgs.push("-Diagnose");
-      if (uninstall) {
-        powershellArgs[4] = path.join(projectRoot, "scripts", "uninstall-cep.ps1");
-      }
-      if (afterEffects) powershellArgs.push("-ConnectorHost", "AfterEffects");
-      execFileSync(
-        "powershell.exe",
-        powershellArgs,
-        { stdio: "inherit", cwd: projectRoot },
-      );
-    } else {
-      const macosScriptPath = uninstall
-        ? path.join(projectRoot, "scripts", "uninstall-cep.sh")
-        : scriptPath;
-      const connectorArgs = [macosScriptPath, uninstall ? "--user" : diagnose ? "--diagnose" : "--copy"];
-      if (afterEffects) connectorArgs.push("--after-effects");
-      execFileSync("bash", connectorArgs, {
-        stdio: "inherit",
-        cwd: projectRoot,
-      });
-    }
+    runCepConnectorScript({ uninstall, diagnose, afterEffects, stdio: "inherit" });
   } catch {
     const operation = uninstall ? "uninstallation" : diagnose ? "diagnostics" : "installation";
     console.error(`${hostLabel} CEP ${operation} failed. Try running manually:`);
     console.error(
-      isWindows
-        ? `  powershell -ExecutionPolicy Bypass -File "${uninstall ? path.join(projectRoot, "scripts", "uninstall-cep.ps1") : scriptPath}"${diagnose ? " -Diagnose" : ""}${afterEffects ? " -ConnectorHost AfterEffects" : ""}`
-        : `  bash "${uninstall ? path.join(projectRoot, "scripts", "uninstall-cep.sh") : scriptPath}" ${uninstall ? "--user" : diagnose ? "--diagnose" : "--copy"}${afterEffects ? " --after-effects" : ""}`,
+      spec.isWindows
+        ? `  powershell -ExecutionPolicy Bypass -File "${spec.scriptPath}"${diagnose ? " -Diagnose" : ""}${afterEffects ? " -ConnectorHost AfterEffects" : ""}`
+        : `  bash "${spec.scriptPath}" ${uninstall ? "--user" : diagnose ? "--diagnose" : "--copy"}${afterEffects ? " --after-effects" : ""}`,
     );
     process.exit(1);
   }
   process.exit(0);
+}
+
+if (args[0] === "call") {
+  const toolName = args[1] && !args[1].startsWith("-") ? args[1] : "";
+  if (!toolName) {
+    console.error("Usage: scale-one-lab-mcp call <tool> [--editor <premiere|resolve|capcut>] [--json <argsJson>]");
+    process.exit(1);
+  }
+  let rawArgsJson = "{}";
+  let callEditor: "premiere" | "resolve" | "capcut" = "premiere";
+  for (let i = 2; i < args.length; i++) {
+    const token = args[i];
+    if (token === "--json") {
+      const nextVal = args[i + 1];
+      if (nextVal === undefined) {
+        console.error("--json requires a JSON object argument string.");
+        process.exit(1);
+      }
+      rawArgsJson = nextVal;
+      i++;
+    } else if (token.startsWith("--json=")) {
+      rawArgsJson = token.slice("--json=".length);
+    } else if (token === "--editor") {
+      const editorVal = args[i + 1];
+      if (editorVal !== "premiere" && editorVal !== "resolve" && editorVal !== "capcut") {
+        console.error("Invalid --editor value for call. Expected premiere, resolve, or capcut.");
+        process.exit(1);
+      }
+      callEditor = editorVal;
+      i++;
+    } else if (token.startsWith("--editor=")) {
+      const editorVal = token.slice("--editor=".length);
+      if (editorVal !== "premiere" && editorVal !== "resolve" && editorVal !== "capcut") {
+        console.error("Invalid --editor value for call. Expected premiere, resolve, or capcut.");
+        process.exit(1);
+      }
+      callEditor = editorVal;
+    } else {
+      console.error(`Unknown option for call: ${token}`);
+      process.exit(1);
+    }
+  }
+  let parsedArgs: unknown;
+  try {
+    parsedArgs = JSON.parse(rawArgsJson);
+  } catch {
+    console.error("Invalid JSON provided to --json.");
+    process.exit(1);
+  }
+  if (!parsedArgs || typeof parsedArgs !== "object" || Array.isArray(parsedArgs)) {
+    console.error("--json arguments must decode to a JSON object.");
+    process.exit(1);
+  }
+  if (callEditor === "resolve") {
+    const receipt = await runResolveTool(toolName, parsedArgs);
+    if (!receipt.ok) {
+      console.error(JSON.stringify(receipt, null, 2));
+      process.exit(1);
+    }
+    process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+    process.exit(0);
+  }
+  if (callEditor === "capcut") {
+    const receipt = await runCapCutTool(toolName, parsedArgs);
+    if (!receipt.ok) {
+      console.error(JSON.stringify(receipt, null, 2));
+      process.exit(1);
+    }
+    process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+    process.exit(0);
+  }
+  const bridgeOptions = {
+    tempDir: process.env.PREMIERE_TEMP_DIR,
+    timeoutMs: process.env.PREMIERE_TIMEOUT_MS
+      ? parseInt(process.env.PREMIERE_TIMEOUT_MS, 10)
+      : undefined,
+  };
+  const runner = createScopedVomRunner(bridgeOptions);
+  const outcome = await runner.call(toolName, parsedArgs, {
+    requestId: randomUUID(),
+    deviceId: "local-cli",
+    transport: "cli-call",
+  });
+  if (!outcome.ok) {
+    console.error(JSON.stringify(outcome, null, 2));
+    process.exit(1);
+  }
+  process.stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+  process.exit(0);
+}
+
+if (args[0] === "devices") {
+  const sub = args[1];
+  const wantsJson = args.includes("--json");
+  if (sub === "list") {
+    const extra = args.slice(2).find((item) => item !== "--json");
+    if (extra) {
+      console.error(`Unknown option for devices list: ${extra}`);
+      process.exit(1);
+    }
+    const devices = listPairedDevices();
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify({ schemaVersion: "scale-one-lab-mcp.devices.v1", devices }, null, 2)}\n`);
+    } else {
+      console.log(devices.length === 0
+        ? "No paired relay devices recorded."
+        : devices.map((d) => `${d.deviceId}  ${d.revoked ? "revoked" : "active"}  ${d.relayUrl}`).join("\n"));
+    }
+    process.exit(0);
+  }
+  if (sub === "revoke") {
+    const deviceId = args[2] && !args[2].startsWith("-") ? args[2] : "";
+    if (!deviceId) {
+      console.error("Usage: scale-one-lab-mcp devices revoke <deviceId> [--json]");
+      process.exit(1);
+    }
+    const stored = findStoredDevice(deviceId);
+    const revoked = revokeLocalDevice(deviceId);
+    if (!revoked) {
+      console.error(`Device '${deviceId}' was not found in the local device store.`);
+      process.exit(1);
+    }
+    let remoteRevoked = false;
+    if (stored?.relayUrl && stored.agentSecret) {
+      try {
+        const httpBase = stored.relayUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/agent\/ws.*$/i, "").replace(/\/+$/, "");
+        const res = await fetch(`${httpBase}/devices/revoke`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId, agentSecret: stored.agentSecret }),
+        });
+        remoteRevoked = res.ok;
+      } catch {
+        remoteRevoked = false;
+      }
+    }
+    const result = { schemaVersion: "scale-one-lab-mcp.devices-revoke.v1", ...revoked, remoteRevoked };
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } else {
+      console.log(`Revoked device ${deviceId} (remote relay synced: ${remoteRevoked}).`);
+    }
+    process.exit(0);
+  }
+  console.error("Usage: scale-one-lab-mcp devices <list|revoke <deviceId>> [--json]");
+  process.exit(1);
+}
+
+if (args[0] === "connect") {
+  const wantsJson = args.includes("--json");
+  const dryRun = args.includes("--dry-run");
+  const pairMode = args.includes("--pair");
+  let relayUrlArg: string | undefined;
+  for (let i = 1; i < args.length; i++) {
+    const token = args[i];
+    if (token === "--json" || token === "--dry-run" || token === "--pair") continue;
+    if (token === "--relay") {
+      relayUrlArg = args[i + 1];
+      if (!relayUrlArg) {
+        console.error("--relay requires a wss:// URL.");
+        process.exit(1);
+      }
+      i++;
+    } else if (token.startsWith("--relay=")) {
+      relayUrlArg = token.slice("--relay=".length);
+    } else {
+      const msg = `Unknown option for connect: ${token}`;
+      console.error(wantsJson ? JSON.stringify({ ok: false, error: msg }) : msg);
+      process.exit(1);
+    }
+  }
+  const relayInput = relayUrlArg ?? process.env.PREMIERE_RELAY_URL ?? "";
+  const failConnect = (message: string): never => {
+    console.error(wantsJson ? JSON.stringify({ ok: false, error: message }) : message);
+    process.exit(1);
+  };
+  if (!relayInput) {
+    failConnect("Missing --relay <wss://url> or PREMIERE_RELAY_URL environment variable.");
+  }
+  const validatedRelayUrl = (() => {
+    try {
+      return validateRelayWebSocketUrl(
+        relayInput.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:"),
+      );
+    } catch (error) {
+      return failConnect(error instanceof Error ? error.message : String(error));
+    }
+  })();
+
+  const existingDevices = listPairedDevices().filter((d) => !d.revoked && d.relayUrl === validatedRelayUrl);
+  const existingRecord = existingDevices[0] ? findStoredDevice(existingDevices[0].deviceId) : null;
+  const deviceId = pairMode || !existingRecord ? `dev-${randomUUID().slice(0, 8)}` : existingRecord.deviceId;
+  const agentSecret = pairMode || !existingRecord ? randomBytes(24).toString("hex") : existingRecord.agentSecret;
+  const needsPair = pairMode || !existingRecord;
+
+  if (dryRun) {
+    const bridgeOptions = { tempDir: process.env.PREMIERE_TEMP_DIR };
+    const runner = createScopedVomRunner(bridgeOptions);
+    const preview = {
+      schemaVersion: "scale-one-lab-mcp.connect.v1",
+      ok: true,
+      dryRun: true,
+      deviceId,
+      relayUrl: validatedRelayUrl,
+      pairMode: needsPair,
+      allowedTools: [...runner.allowedTools].sort(),
+    };
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify(preview, null, 2)}\n`);
+    } else {
+      console.log(`Ready to dial ${validatedRelayUrl} as ${deviceId} (${runner.allowedTools.size} VOM tools).`);
+    }
+    process.exit(0);
+  }
+
+  savePairedDevice({
+    deviceId,
+    relayUrl: validatedRelayUrl,
+    agentSecret,
+    createdAt: new Date().toISOString(),
+  });
+  const runner = createScopedVomRunner({
+    tempDir: process.env.PREMIERE_TEMP_DIR,
+    timeoutMs: process.env.PREMIERE_TIMEOUT_MS ? parseInt(process.env.PREMIERE_TIMEOUT_MS, 10) : undefined,
+  });
+  const session = new RelayAgentSession({
+    relayUrl: validatedRelayUrl,
+    deviceId,
+    agentSecret,
+    pairMode: needsPair,
+    executor: runner,
+    onPairingCode: (code, expiresAt) => {
+      if (wantsJson) {
+        process.stdout.write(`${JSON.stringify({ event: "pairing_code", deviceId, code, expiresAt })}\n`);
+      } else {
+        console.log(`Pairing code: ${code} (expires ${expiresAt}). Device: ${deviceId}`);
+      }
+    },
+    onStatus: (status) => {
+      if (wantsJson) {
+        process.stdout.write(`${JSON.stringify({ event: "status", deviceId, status })}\n`);
+      } else {
+        debugLog(`Relay status (${deviceId}): ${status}`);
+      }
+    },
+    onError: (err) => {
+      console.error(`[scale-one-lab-mcp] ${err.message}`);
+    },
+  });
+  await new Promise<void>((resolve) => {
+    const shutdown = () => {
+      session.stop();
+      resolve();
+    };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+    session.start();
+  });
+  process.exit(0);
+}
+
+if (args.length > 0) {
+  const message = `Unknown command or option: ${args.join(" ")}. Run 'scale-one-lab-mcp --help' for usage.`;
+  console.error(args.includes("--json") ? JSON.stringify({ ok: false, error: message }) : message);
+  process.exit(1);
 }
 
 async function main() {

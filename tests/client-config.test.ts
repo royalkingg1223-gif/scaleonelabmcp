@@ -79,6 +79,21 @@ describe("configuration for an exact local installation", () => {
     expect(version.trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
+  it("formats an OpenCode mcp block using local node command and VOM pack by default", () => {
+    const config = JSON.parse(renderClientConfig("opencode", "C:\\Program Files\\nodejs\\node.exe", "C:\\repo\\dist\\index.js", "win32"));
+    expect(config).toEqual({
+      $schema: "https://opencode.ai/config.json",
+      mcp: {
+        "scale-one-lab-mcp": {
+          type: "local",
+          command: ["C:\\Program Files\\nodejs\\node.exe", "C:\\repo\\dist\\index.js"],
+          enabled: true,
+          environment: { PREMIERE_MCP_TOOL_PACKS: "vom" },
+        },
+      },
+    });
+  });
+
   it("exits on a conflicting installer flag without running an installer", () => {
     const result = spawnSync(process.execPath, [path.resolve("dist/index.js"), "--print-client-config", "claude", "--install-cep"], { encoding: "utf8", timeout: 10000, windowsHide: true });
     expect(result.status).toBe(1);

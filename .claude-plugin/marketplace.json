@@ -5,7 +5,7 @@
     "name": "Scale One Lab"
   },
   "metadata": {
-    "description": "Scale One Lab MCP integrations for Adobe Premiere Pro."
+    "description": "Scale One Lab MCP integrations for Adobe Premiere Pro and VOM one-shot workflows."
   },
   "plugins": [
     {
@@ -15,6 +15,14 @@
       "version": "1.32.0",
       "category": "creative",
       "tags": ["premiere-pro", "video-editing", "mcp"]
+    },
+    {
+      "name": "vom-commands",
+      "source": "./claude-plugins/vom-commands",
+      "description": "One-shot VOM editing workflows (vom-short, vom-split-90s, vom-jcut, vom-captions, vom-loudness, vom-broll-markers).",
+      "version": "1.32.0",
+      "category": "creative",
+      "tags": ["vom", "premiere-pro", "video-editing", "shorts", "captions"]
     }
   ]
 }

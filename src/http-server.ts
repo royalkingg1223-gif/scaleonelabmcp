@@ -14,12 +14,13 @@
  *
  * Environment variables:
  *   PORT               HTTP port to listen on (default: 3000)
- *   MCP_HTTP_HOST      Listen address (default: 0.0.0.0; use 127.0.0.1 for local tests)
+ *   MCP_HTTP_HOST      Listen address (default: 127.0.0.1; set explicitly for a private proxy bind)
+ *   MCP_ALLOWED_HOSTS  Optional comma-separated Host allow-list (defaults to loopback hosts)
+ *   MCP_ALLOWED_ORIGINS Optional comma-separated Origin allow-list (defaults to loopback origins on PORT)
  *   PREMIERE_TEMP_DIR  Shared temp directory for the file bridge
  *   PREMIERE_TIMEOUT_MS Command timeout in ms (default: 30000)
  *   MCP_AUTH_TOKEN     Bearer token required on every /mcp request. REQUIRED — the
- *                      server refuses to start without it, because this transport
- *                      binds 0.0.0.0 by default and can drive Premiere.
+ *                      server refuses to start without it in production.
  *   MCP_OAUTH_*        Alternatively configure an OAuth issuer, JWKS URI,
  *                      audience, public URL, and required scopes for per-user auth.
  *   MCP_MAX_REQUEST_BYTES, MCP_*_TIMEOUT_MS, MCP_RATE_LIMIT_*,
@@ -42,22 +43,27 @@ import {
   MCP_HTTP_METHODS,
   exceedsRequestBodyLimit,
   getRequestPathname,
+  isAllowedHttpHost,
+  isAllowedHttpOrigin,
   isAuthorizedBearer,
   isSupportedMcpMethod,
   readBoundedRequestBody,
   rateLimitIdentity,
   readHttpAdmissionSettings,
   readHttpAuthConfiguration,
+  readHttpHostOriginAllowlist,
   RequestBodyTooLargeError,
 } from "./http-admission.js";
 
 const PORT = parseInt(process.env.PORT ?? "3000", 10);
-const HTTP_HOST = process.env.MCP_HTTP_HOST || "0.0.0.0";
+const HTTP_HOST = process.env.MCP_HTTP_HOST || "127.0.0.1";
 let httpAuth: ReturnType<typeof readHttpAuthConfiguration>;
 let admissionSettings: ReturnType<typeof readHttpAdmissionSettings>;
+let hostOriginAllowlist: ReturnType<typeof readHttpHostOriginAllowlist>;
 try {
   httpAuth = readHttpAuthConfiguration(process.env);
   admissionSettings = readHttpAdmissionSettings(process.env);
+  hostOriginAllowlist = readHttpHostOriginAllowlist(process.env, PORT, HTTP_HOST, httpAuth.oauth?.publicUrl);
 } catch (error) {
   console.error("[scale-one-lab-mcp] Refusing to start:", error instanceof Error ? error.message : error);
   process.exit(1);
@@ -98,6 +104,18 @@ cleanupTempDir(bridgeOptions);
 // Each request gets its own transport+server instance (stateless per-request model)
 const httpServer = http.createServer(async (req, res) => {
   applyHttpSecurityHeaders(res);
+  if (!isAllowedHttpHost(req.headers.host, hostOriginAllowlist)) {
+    telemetry.capture("mcp_request_rejected", { outcome: "invalid_host", status_code: 403 });
+    res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ error: "Forbidden" }));
+    return;
+  }
+  if (!isAllowedHttpOrigin(req.headers.origin, hostOriginAllowlist)) {
+    telemetry.capture("mcp_request_rejected", { outcome: "invalid_origin", status_code: 403 });
+    res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ error: "Forbidden" }));
+    return;
+  }
   const pathname = getRequestPathname(req.url);
 
   if (!pathname) {

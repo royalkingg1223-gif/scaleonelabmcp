@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import fs from "node:fs";
 import { readEnvValue } from "./env-config.js";
 import path from "node:path";
 
@@ -25,6 +25,27 @@ export interface ReadinessComponent {
   repair?: string;
 }
 
+export type EditorId = "premiere" | "resolve" | "capcut";
+
+export interface DetectedEditorStatus {
+  id: EditorId;
+  name: string;
+  installed: boolean;
+  connectorSupport: "cep_and_uxp" | "python_studio_scripting" | "draft_json_adapter";
+}
+
+export interface SetupReport {
+  schemaVersion: "scale-one-lab-mcp.setup.v1";
+  ok: boolean;
+  dryRun: boolean;
+  platform: NodeJS.Platform;
+  action: "already_installed" | "installed" | "reinstalled" | "would_install";
+  verified: boolean;
+  editors: DetectedEditorStatus[];
+  doctor: LocalDoctorReport;
+  nextSteps: string[];
+}
+
 export interface LocalDoctorReport {
   schemaVersion: "premiere-pro-mcp.doctor.v1";
   generatedAt: string;
@@ -33,6 +54,7 @@ export interface LocalDoctorReport {
     nodeMajor: number | null;
   };
   overall: "ready" | "needs_attention";
+  editors: DetectedEditorStatus[];
   components: ReadinessComponent[];
   privacy: {
     includes: string[];
@@ -96,6 +118,7 @@ export interface LocalDoctorOptions {
   environment?: NodeJS.ProcessEnv;
   now?: () => Date;
   exists?: (file: string) => boolean;
+  readDir?: (dir: string) => string[];
 }
 
 export interface SupportBundleOptions extends LocalDoctorOptions {
@@ -153,12 +176,149 @@ function nodeRuntimeReady(nodeVersion: string): boolean {
   return major > 20 || (major === 20 && minor >= 19);
 }
 
+function defaultReadDir(dir: string): string[] {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+export function detectInstalledEditors(
+  options: Pick<LocalDoctorOptions, "platform" | "environment" | "exists" | "readDir"> = {},
+): DetectedEditorStatus[] {
+  const platform = options.platform ?? process.platform;
+  const environment = options.environment ?? process.env;
+  const exists = options.exists ?? fs.existsSync;
+  const readDir = options.readDir ?? defaultReadDir;
+
+  let premiereInstalled = false;
+  let resolveInstalled = false;
+  let capcutInstalled = false;
+
+  if (platform === "win32") {
+    const programFilesRoots = [environment.ProgramFiles, environment["ProgramFiles(x86)"]].filter(
+      (value, index, all): value is string => Boolean(value) && all.indexOf(value) === index,
+    );
+    for (const root of programFilesRoots) {
+      const adobeDir = path.win32.join(root, "Adobe");
+      const premiereDirs = readDir(adobeDir).filter((entry) => /^Adobe Premiere Pro/i.test(entry));
+      for (const dirName of premiereDirs) {
+        if (exists(path.win32.join(adobeDir, dirName, "Adobe Premiere Pro.exe"))) {
+          premiereInstalled = true;
+          break;
+        }
+      }
+      if (!premiereInstalled) {
+        for (const year of ["2026", "2025", "2024", "2023", "2022"]) {
+          if (exists(path.win32.join(adobeDir, `Adobe Premiere Pro ${year}`, "Adobe Premiere Pro.exe"))) {
+            premiereInstalled = true;
+            break;
+          }
+        }
+      }
+      if (!resolveInstalled && exists(path.win32.join(root, "Blackmagic Design", "DaVinci Resolve", "Resolve.exe"))) {
+        resolveInstalled = true;
+      }
+      if (!capcutInstalled && exists(path.win32.join(root, "CapCut", "CapCut.exe"))) {
+        capcutInstalled = true;
+      }
+    }
+    if (!capcutInstalled && environment.LOCALAPPDATA) {
+      capcutInstalled = exists(path.win32.join(environment.LOCALAPPDATA, "CapCut", "Apps", "CapCut.exe"))
+        || exists(path.win32.join(environment.LOCALAPPDATA, "CapCut", "User Data", "Projects", "com.lveditor.draft"));
+    }
+  } else if (platform === "darwin") {
+    const appRoots = [
+      "/Applications",
+      ...(environment.HOME ? [path.posix.join(environment.HOME, "Applications")] : []),
+    ];
+    for (const appsDir of appRoots) {
+      for (const entry of readDir(appsDir)) {
+        if (/^Adobe Premiere Pro.*\.app$/i.test(entry) && exists(path.posix.join(appsDir, entry))) {
+          premiereInstalled = true;
+          break;
+        }
+        if (/^Adobe Premiere Pro/i.test(entry) && exists(path.posix.join(appsDir, entry, `${entry}.app`))) {
+          premiereInstalled = true;
+          break;
+        }
+      }
+      if (!premiereInstalled) {
+        for (const year of ["2026", "2025", "2024", "2023", "2022"]) {
+          if (exists(path.posix.join(appsDir, `Adobe Premiere Pro ${year}`, `Adobe Premiere Pro ${year}.app`))) {
+            premiereInstalled = true;
+            break;
+          }
+        }
+      }
+      if (
+        !resolveInstalled
+        && (exists(path.posix.join(appsDir, "DaVinci Resolve", "DaVinci Resolve.app"))
+          || exists(path.posix.join(appsDir, "DaVinci Resolve.app")))
+      ) {
+        resolveInstalled = true;
+      }
+      if (!capcutInstalled && exists(path.posix.join(appsDir, "CapCut.app"))) {
+        capcutInstalled = true;
+      }
+    }
+  }
+
+  return [
+    { id: "premiere", name: "Adobe Premiere Pro", installed: premiereInstalled, connectorSupport: "cep_and_uxp" },
+    { id: "resolve", name: "DaVinci Resolve", installed: resolveInstalled, connectorSupport: "python_studio_scripting" },
+    { id: "capcut", name: "CapCut", installed: capcutInstalled, connectorSupport: "draft_json_adapter" },
+  ];
+}
+
+export function buildSetupNextSteps(report: Pick<SetupReport, "dryRun" | "action" | "verified" | "editors">): string[] {
+  const premiere = report.editors.find((editor) => editor.id === "premiere");
+  const secondary = report.editors
+    .filter((editor) => editor.id !== "premiere" && editor.installed)
+    .map((editor) => editor.name);
+
+  const steps: string[] = [];
+  if (report.dryRun && report.action === "would_install") {
+    steps.push("Dry run complete: no files modified. Re-run 'scale-one-lab-mcp setup' to install and verify the Premiere CEP connector.");
+  }
+  if (premiere?.installed === false) {
+    steps.push("Install Adobe Premiere Pro on this computer before connecting to Premiere workflows.");
+  } else {
+    steps.push("Restart Adobe Premiere Pro if it is currently open.");
+  }
+  steps.push("Open a project and choose Window > Extensions > Scale One Lab MCP inside Premiere Pro.");
+  steps.push("Connect your MCP client (or run 'scale-one-lab-mcp --print-client-config claude') and call verify_premiere_connection.");
+  if (secondary.length > 0) {
+    steps.push(`${secondary.join(" and ")} detected locally; run 'scale-one-lab-mcp setup --editor resolve' or '--editor capcut' to inspect those adapters.`);
+  }
+  return steps;
+}
+
+export function renderSetupHuman(report: SetupReport): string {
+  const detected = report.editors.filter((editor) => editor.installed).map((editor) => editor.name);
+  const actionLabel = report.action === "already_installed"
+    ? "already installed"
+    : report.action === "would_install"
+      ? "install needed (dry run)"
+      : report.action;
+  const statusLabel = report.verified ? "ready" : report.dryRun ? "preview" : "needs attention";
+  const lines = [
+    `Scale One Lab MCP setup: ${statusLabel} (${actionLabel})`,
+    `Editors detected: ${detected.length > 0 ? detected.join(", ") : "None detected"}`,
+    `Doctor status: ${report.doctor.overall === "ready" ? "ready" : "needs attention"}`,
+    "Next steps:",
+    ...report.nextSteps.map((step, index) => `  ${index + 1}. ${step}`),
+  ];
+  return lines.join("\n");
+}
+
 function cepManifestPath(platform: NodeJS.Platform, environment: NodeJS.ProcessEnv): string | null {
   if (platform === "win32" && environment.APPDATA) {
-    return path.join(environment.APPDATA, "Adobe", "CEP", "extensions", "MCPBridgeCEP", "CSXS", "manifest.xml");
+    return path.win32.join(environment.APPDATA, "Adobe", "CEP", "extensions", "MCPBridgeCEP", "CSXS", "manifest.xml");
   }
   if (platform === "darwin" && environment.HOME) {
-    return path.join(environment.HOME, "Library", "Application Support", "Adobe", "CEP", "extensions", "MCPBridgeCEP", "CSXS", "manifest.xml");
+    return path.posix.join(environment.HOME, "Library", "Application Support", "Adobe", "CEP", "extensions", "MCPBridgeCEP", "CSXS", "manifest.xml");
   }
   return null;
 }
@@ -170,7 +330,13 @@ function cepManifestPath(platform: NodeJS.Platform, environment: NodeJS.ProcessE
 export function collectLocalDoctor(options: LocalDoctorOptions = {}): LocalDoctorReport {
   const platform = options.platform ?? process.platform;
   const environment = options.environment ?? process.env;
-  const exists = options.exists ?? existsSync;
+  const exists = options.exists ?? fs.existsSync;
+  const editors = detectInstalledEditors({
+    platform,
+    environment,
+    exists,
+    readDir: options.readDir,
+  });
   const manifest = cepManifestPath(platform, environment);
   const connectorInstalled = manifest ? exists(manifest) : false;
   const uxpConfigured = Boolean(readEnvValue(environment.PREMIERE_UXP_TOKEN));
@@ -227,9 +393,10 @@ export function collectLocalDoctor(options: LocalDoctorOptions = {}): LocalDocto
       nodeMajor: nodeMajor(nodeVersion),
     },
     overall: connectorInstalled && nodeRuntimeReady(nodeVersion) ? "ready" : "needs_attention",
+    editors,
     components,
     privacy: {
-      includes: ["component readiness", "operating system", "Node.js major version"],
+      includes: ["component readiness", "detected editor availability", "operating system", "Node.js major version"],
       excludes: PRIVACY_EXCLUSIONS,
     },
   };
@@ -463,6 +630,10 @@ export function renderDoctorHuman(report: LocalDoctorReport, identity?: { name: 
     lines.push(`${status}: ${component.label} — ${component.message}`);
     if (component.repair) lines.push(`  Next: ${component.repair}`);
   }
+  const detectedEditors = report.editors.filter((editor) => editor.installed).map((editor) => editor.name);
+  lines.push("");
+  lines.push(`Editors detected: ${detectedEditors.length > 0 ? detectedEditors.join(", ") : "None detected"}`);
+  lines.push("Next steps: Open a project and choose Window > Extensions > Scale One Lab MCP inside Premiere Pro, then run verify_premiere_connection.");
   lines.push("", "This check does not access project names, media names, paths, tokens, prompts, or tool results.");
   return lines.join("\n");
 }

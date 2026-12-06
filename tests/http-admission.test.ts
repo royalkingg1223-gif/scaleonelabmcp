@@ -5,12 +5,15 @@ import {
   RequestBodyTooLargeError,
   exceedsRequestBodyLimit,
   getRequestPathname,
+  isAllowedHttpHost,
+  isAllowedHttpOrigin,
   isAuthorizedBearer,
   isSupportedMcpMethod,
   rateLimitIdentity,
   readBoundedRequestBody,
   readHttpAdmissionSettings,
   readHttpAuthConfiguration,
+  readHttpHostOriginAllowlist,
   requestContentLength,
 } from "../src/http-admission.js";
 
@@ -149,6 +152,91 @@ describe("HTTP request classification", () => {
     expect(rateLimitIdentity({ headers: { "x-forwarded-for": ["203.0.113.8"] }, socket: { remoteAddress: "10.0.0.1" } } as never, true)).toMatch(/^ip:/);
     expect(rateLimitIdentity({ headers: {}, socket: { remoteAddress: "" } } as never, false)).toMatch(/^ip:/);
     expect(rateLimitIdentity({ headers: {}, socket: {} } as never, true)).toMatch(/^ip:/);
+  });
+
+  it("allows loopback Host headers by default and rejects DNS-rebinding or malformed Hosts", () => {
+    const allowlist = readHttpHostOriginAllowlist({}, 3000, "127.0.0.1");
+    for (const host of ["127.0.0.1", "127.0.0.1:3000", "localhost", "LOCALHOST:3000", "[::1]", "[::1]:3000"]) {
+      expect(isAllowedHttpHost(host, allowlist), host).toBe(true);
+    }
+    for (const host of [
+      undefined,
+      "",
+      "   ",
+      ["127.0.0.1", "evil.example"],
+      "evil.example",
+      "evil.example:3000",
+      "localhost.evil.example:3000",
+      "127.0.0.1.evil.example",
+      "user@127.0.0.1:3000",
+      "127.0.0.1@evil.example",
+      "0.0.0.0:3000",
+      "127.0.0.2:3000",
+      "localhost:0",
+      "localhost:65536",
+      "localhost:abc",
+      "localhost/mcp",
+      "::1",
+      "[::1",
+    ]) {
+      expect(isAllowedHttpHost(host as never, allowlist), String(host)).toBe(false);
+    }
+  });
+
+  it("allows omitted or matching loopback Origins by default and rejects cross-origin/null Origins", () => {
+    const allowlist = readHttpHostOriginAllowlist({}, 3000, "127.0.0.1");
+    for (const origin of [
+      undefined,
+      "http://127.0.0.1:3000",
+      "http://localhost:3000",
+      "HTTP://LOCALHOST:3000",
+      "http://[::1]:3000",
+      "https://127.0.0.1:3000",
+    ]) {
+      expect(isAllowedHttpOrigin(origin, allowlist), String(origin)).toBe(true);
+    }
+    for (const origin of [
+      "",
+      "   ",
+      "null",
+      ["http://localhost:3000"],
+      "https://evil.example",
+      "http://evil.example:3000",
+      "http://localhost.evil.example:3000",
+      "http://localhost:9999",
+      "http://localhost:3000/",
+      "http://localhost:3000/mcp",
+      "http://user@localhost:3000",
+      "file://localhost",
+      "javascript:alert(1)",
+    ]) {
+      expect(isAllowedHttpOrigin(origin as never, allowlist), String(origin)).toBe(false);
+    }
+  });
+
+  it("supports explicit MCP_ALLOWED_HOSTS, MCP_ALLOWED_ORIGINS, and OAuth public URL while rejecting wildcards", () => {
+    const allowlist = readHttpHostOriginAllowlist(
+      {
+        MCP_ALLOWED_HOSTS: "bridge.example.com, 10.0.0.5:8443",
+        MCP_ALLOWED_ORIGINS: "https://app.example.com",
+      },
+      3000,
+      "127.0.0.1",
+      "https://premiere.example.com",
+    );
+    expect(isAllowedHttpHost("bridge.example.com", allowlist)).toBe(true);
+    expect(isAllowedHttpHost("bridge.example.com:443", allowlist)).toBe(true);
+    expect(isAllowedHttpHost("10.0.0.5:8443", allowlist)).toBe(true);
+    expect(isAllowedHttpHost("10.0.0.5:3000", allowlist)).toBe(false);
+    expect(isAllowedHttpHost("premiere.example.com", allowlist)).toBe(true);
+    expect(isAllowedHttpOrigin("https://app.example.com", allowlist)).toBe(true);
+    expect(isAllowedHttpOrigin("https://premiere.example.com", allowlist)).toBe(true);
+    expect(isAllowedHttpOrigin("https://evil.example.com", allowlist)).toBe(false);
+
+    expect(() => readHttpHostOriginAllowlist({ MCP_ALLOWED_HOSTS: "*" }, 3000, "127.0.0.1")).toThrow(/MCP_ALLOWED_HOSTS/);
+    expect(() => readHttpHostOriginAllowlist({ MCP_ALLOWED_HOSTS: "https://bad.example" }, 3000, "127.0.0.1")).toThrow(/MCP_ALLOWED_HOSTS/);
+    expect(() => readHttpHostOriginAllowlist({ MCP_ALLOWED_ORIGINS: "*" }, 3000, "127.0.0.1")).toThrow(/MCP_ALLOWED_ORIGINS/);
+    expect(() => readHttpHostOriginAllowlist({ MCP_ALLOWED_ORIGINS: "https://app.example.com/path" }, 3000, "127.0.0.1")).toThrow(/MCP_ALLOWED_ORIGINS/);
   });
 });
 

@@ -15,6 +15,18 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Creativity"
+    },
+    {
+      "name": "vom-commands",
+      "source": {
+        "source": "local",
+        "path": "./plugins/vom-commands"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "NONE"
+      },
+      "category": "Creativity"
     }
   ]
 }

@@ -400,3 +400,175 @@ export class HttpAdmissionController {
     }
   }
 }
+
+export interface HttpHostOriginAllowlist {
+  allowedHosts: ReadonlySet<string>;
+  allowedOrigins: ReadonlySet<string>;
+}
+
+const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"] as const;
+const DNS_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+function parseHostAuthority(rawHost: string): { hostname: string; full: string } | null {
+  if (!rawHost || rawHost.length > 255 || /[\u0000-\u0020\u007f@/?#\\*]/.test(rawHost)) {
+    return null;
+  }
+  if (rawHost.startsWith("[")) {
+    const bracketed = /^\[([0-9a-fA-F:]+)\](?::([1-9]\d{0,4}))?$/.exec(rawHost);
+    if (!bracketed) return null;
+    const address = bracketed[1].toLowerCase();
+    if (!address.includes(":")) return null;
+    try {
+      const check = new URL(`http://[${address}]/`);
+      if (check.hostname !== `[${address}]` && address !== "::1") {
+        // Normalize compressed IPv6 via URL only if canonical, otherwise require exact bracketed form.
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    if (bracketed[2] !== undefined) {
+      const port = Number(bracketed[2]);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+      return { hostname: `[${address}]`, full: `[${address}]:${port}` };
+    }
+    return { hostname: `[${address}]`, full: `[${address}]` };
+  }
+
+  const parts = /^([^:]+)(?::([1-9]\d{0,4}))?$/.exec(rawHost);
+  if (!parts) return null;
+  const hostname = parts[1].toLowerCase();
+  if (!DNS_HOSTNAME_PATTERN.test(hostname)) return null;
+  if (parts[2] !== undefined) {
+    const port = Number(parts[2]);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    return { hostname, full: `${hostname}:${port}` };
+  }
+  return { hostname, full: hostname };
+}
+
+function parseStrictOrigin(rawOrigin: string): string | null {
+  if (
+    !rawOrigin ||
+    rawOrigin.length > 512 ||
+    rawOrigin.trim() !== rawOrigin ||
+    rawOrigin.toLowerCase() === "null" ||
+    rawOrigin.endsWith("/") ||
+    /[\u0000-\u0020\u007f@?#*]/.test(rawOrigin)
+  ) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawOrigin);
+  } catch {
+    return null;
+  }
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    return null;
+  }
+  return parsed.origin.toLowerCase();
+}
+
+/**
+ * Builds the Host and Origin allow-list used to reject DNS-rebinding and
+ * cross-origin browser requests before authentication or MCP dispatch.
+ */
+export function readHttpHostOriginAllowlist(
+  env: NodeJS.ProcessEnv,
+  port: number,
+  httpHost: string,
+  oauthPublicUrl?: string,
+): HttpHostOriginAllowlist {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error("PORT must be an integer between 0 and 65535.");
+  }
+
+  const allowedHosts = new Set<string>(LOOPBACK_HOSTS);
+  const allowedOrigins = new Set<string>();
+
+  if (port >= 1) {
+    for (const host of LOOPBACK_HOSTS) {
+      allowedOrigins.add(`http://${host}:${port}`);
+      allowedOrigins.add(`https://${host}:${port}`);
+      if (port === 80) allowedOrigins.add(`http://${host}`);
+      if (port === 443) allowedOrigins.add(`https://${host}`);
+    }
+  }
+
+  const trimmedBindHost = httpHost.trim();
+  if (trimmedBindHost && trimmedBindHost !== "0.0.0.0" && trimmedBindHost !== "::" && trimmedBindHost !== "[::]") {
+    const normalizedBind = trimmedBindHost === "::1" ? "[::1]" : trimmedBindHost;
+    const parsedBind = parseHostAuthority(normalizedBind);
+    if (!parsedBind) {
+      throw new Error("MCP_HTTP_HOST must be a valid IP address or hostname.");
+    }
+    allowedHosts.add(parsedBind.full);
+  }
+
+  if (oauthPublicUrl) {
+    const parsedPublic = new URL(oauthPublicUrl);
+    allowedHosts.add(parsedPublic.host.toLowerCase());
+    allowedOrigins.add(parsedPublic.origin.toLowerCase());
+  }
+
+  const rawHosts = env.MCP_ALLOWED_HOSTS;
+  if (rawHosts !== undefined && rawHosts.trim() !== "") {
+    for (const entry of rawHosts.split(",")) {
+      const trimmed = entry.trim();
+      if (!trimmed) {
+        throw new Error("MCP_ALLOWED_HOSTS must not contain empty entries.");
+      }
+      const parsed = parseHostAuthority(trimmed);
+      if (!parsed) {
+        throw new Error(`MCP_ALLOWED_HOSTS entry is invalid: ${trimmed}`);
+      }
+      allowedHosts.add(parsed.full);
+    }
+  }
+
+  const rawOrigins = env.MCP_ALLOWED_ORIGINS;
+  if (rawOrigins !== undefined && rawOrigins.trim() !== "") {
+    for (const entry of rawOrigins.split(",")) {
+      const trimmed = entry.trim();
+      if (!trimmed) {
+        throw new Error("MCP_ALLOWED_ORIGINS must not contain empty entries.");
+      }
+      const parsed = parseStrictOrigin(trimmed);
+      if (!parsed) {
+        throw new Error(`MCP_ALLOWED_ORIGINS entry is invalid: ${trimmed}`);
+      }
+      allowedOrigins.add(parsed);
+    }
+  }
+
+  return { allowedHosts, allowedOrigins };
+}
+
+export function isAllowedHttpHost(
+  hostHeader: string | string[] | undefined,
+  allowlist: Pick<HttpHostOriginAllowlist, "allowedHosts">,
+): boolean {
+  if (typeof hostHeader !== "string") return false;
+  const parsed = parseHostAuthority(hostHeader);
+  if (!parsed) return false;
+  return allowlist.allowedHosts.has(parsed.full) || allowlist.allowedHosts.has(parsed.hostname);
+}
+
+export function isAllowedHttpOrigin(
+  originHeader: string | string[] | undefined,
+  allowlist: Pick<HttpHostOriginAllowlist, "allowedOrigins">,
+): boolean {
+  if (originHeader === undefined) return true;
+  if (typeof originHeader !== "string") return false;
+  const parsed = parseStrictOrigin(originHeader);
+  if (!parsed) return false;
+  return allowlist.allowedOrigins.has(parsed);
+}

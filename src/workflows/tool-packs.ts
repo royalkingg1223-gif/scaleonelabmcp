@@ -10,6 +10,7 @@ export const WORKFLOW_TOOL_PACK_NAMES = [
   "captions",
   "assistant-edit",
   "intake",
+  "vom",
 ] as const;
 
 export type WorkflowToolPackName = (typeof WORKFLOW_TOOL_PACK_NAMES)[number];
@@ -218,6 +219,31 @@ export const WORKFLOW_TOOL_PACKS: readonly WorkflowToolPack[] = [
       "verify_premiere_connection", "manage_media_watch", "preview_watched_media_import",
       "import_project_media_uxp", "get_project_info", "get_premiere_state", "audit_project_structure",
       "search_workflow_recipes", "preview_workflow_recipe",
+    ],
+  },
+  {
+    name: "vom",
+    title: "VOM remote editing",
+    description:
+      "Curated editing pack for connection checks, state and sequence readback, transcript/word edits, silence removal, captions, audio levels/loudness, markers, backup, save, and export.",
+    tools: [
+      "verify_premiere_connection",
+      "get_premiere_state",
+      "get_sequence_structure",
+      "transcribe_audio",
+      "plan_filler_word_removal",
+      "detect_silence",
+      "ripple_remove_timeline_ranges",
+      "plan_captions",
+      "create_caption_track",
+      "multiple_undo",
+      "manage_track_state_uxp",
+      "adjust_audio_levels",
+      "analyze_loudness",
+      "add_markers_batch",
+      "create_project_backup",
+      "save_project",
+      "export_sequence",
     ],
   },
 ];

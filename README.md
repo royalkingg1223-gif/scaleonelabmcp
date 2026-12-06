@@ -34,7 +34,7 @@ The project is built around reviewable edits rather than blind automation:
 - Failed UXP mutations are not silently replayed through CEP or the undocumented QE DOM.
 - Automated tests prove package behaviour; they are not live-host proof.
 
-The current source registers **453 core tools** across 72 modules, 4 MCP resources, and 29 guided workflows. **451** are exposed under the default authority profile, plus **98 capability-gated tools** when a compatible authenticated UXP panel is connected. That produces **549** tools with a connected UXP bridge. The exact catalog is generated in [`docs/supported-actions.md`](docs/supported-actions.md).
+The current source registers **453 core tools** across 72 modules, 4 MCP resources, and 35 guided workflows. **451** are exposed under the default authority profile, plus **98 capability-gated tools** when a compatible authenticated UXP panel is connected. That produces **549** tools with a connected UXP bridge. The exact catalog is generated in [`docs/supported-actions.md`](docs/supported-actions.md).
 
 ### Latest release: 1.32.0
 
@@ -386,7 +386,7 @@ The generated catalog in [`docs/supported-actions.md`](docs/supported-actions.md
 
 The catalog is versioned by source and may include unreleased work. A listed tool does not prove that a specific Premiere build supports every host API. Use the authenticated UXP capability handshake and per-call preflight as the final authority.
 
-The server publishes four MCP resources and 29 guided workflow prompts. Resources provide client-facing instructions, project context, and Adobe API inventory guidance. Workflows are reviewable prompts, not autonomous actions. See [`docs/ai-editorial-workflows.md`](docs/ai-editorial-workflows.md) and [`docs/workflow-proof-runbook.md`](docs/workflow-proof-runbook.md).
+The server publishes four MCP resources and 35 guided workflow prompts. Resources provide client-facing instructions, project context, and Adobe API inventory guidance. Workflows are reviewable prompts, not autonomous actions. See [`docs/ai-editorial-workflows.md`](docs/ai-editorial-workflows.md) and [`docs/workflow-proof-runbook.md`](docs/workflow-proof-runbook.md).
 
 ## Configuration and environment variables
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import { dirname, join } from "node:path";
 import { RequestBodyTooLargeError } from "../src/http-admission.js";
 
 const currentVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
@@ -17,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   serveStdio: vi.fn(),
   stdioServerTransport: vi.fn(),
   closeMcp: vi.fn(async () => {}),
+  invokeTool: vi.fn(async (tool: string) => ({
+    structuredContent: { ok: true, tool },
+    content: [{ type: "text", text: "ok" }],
+  })),
   resolveToolSelection: vi.fn(() => ({ source: "default", selected: [], fullCatalog: true })),
   handleRequest: vi.fn(async (_req: any, res: any) => { res.statusCode = 204; }),
   closeTransport: vi.fn(async () => {}),
@@ -46,6 +51,7 @@ vi.mock("node:http", () => ({
 vi.mock("../src/server.js", () => ({
   SERVER_VERSION: "9.9.9-test",
   createServer: vi.fn(() => ({ connect: mocks.connect, close: mocks.closeMcp })),
+  createToolExecutionPipeline: vi.fn(() => ({ invokeTool: mocks.invokeTool })),
   resolveToolSelection: mocks.resolveToolSelection,
 }));
 vi.mock("../src/bridge/file-bridge.js", () => ({
@@ -585,17 +591,17 @@ describe("HTTP entry point", () => {
     return mocks.requestHandler!;
   }
 
-  it("can bind to loopback, serves health, and rejects missing bearer credentials", async () => {
-    process.env.MCP_HTTP_HOST = "127.0.0.1";
+  it("binds to 127.0.0.1 by default, serves health, and rejects missing bearer credentials", async () => {
+    delete process.env.MCP_HTTP_HOST;
     const handler = await loadHttp();
     expect(mocks.listen).toHaveBeenCalledWith(expect.any(Number), "127.0.0.1", expect.any(Function));
     const health = response();
-    await handler({ method: "GET", url: "/health", headers: {} }, health);
+    await handler({ method: "GET", url: "/health", headers: { host: "127.0.0.1:3000" } }, health);
     expect(health.statusCode).toBe(200);
     expect(JSON.parse(health.body)).toMatchObject({ status: "ok" });
 
     const denied = response();
-    await handler({ method: "POST", url: "/mcp", headers: {} }, denied);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000" } }, denied);
     expect(denied.statusCode).toBe(401);
     expect(mocks.capture).toHaveBeenCalledWith("mcp_connection_attempt", expect.objectContaining({ outcome: "unauthorized" }));
   });
@@ -604,7 +610,7 @@ describe("HTTP entry point", () => {
     const handler = await loadHttp();
     for (const authorization of ["Basic strong-test-token", "Bearer short", "Bearer xxxxxxxxxxxxxxxxx"]) {
       const denied = response();
-      await handler({ method: "POST", url: "/mcp", headers: { authorization } }, denied);
+      await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization } }, denied);
       expect(denied.statusCode).toBe(401);
     }
   });
@@ -612,7 +618,7 @@ describe("HTTP entry point", () => {
   it("publishes OAuth protected-resource metadata without authentication", async () => {
     const handler = await loadOAuth();
     const res = response();
-    await handler({ method: "GET", url: "/.well-known/oauth-protected-resource/mcp", headers: {} }, res);
+    await handler({ method: "GET", url: "/.well-known/oauth-protected-resource/mcp", headers: { host: "premiere.example.com" } }, res);
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toMatchObject({
       resource: "https://premiere.example.com/mcp",
@@ -625,7 +631,7 @@ describe("HTTP entry point", () => {
     let handler = await loadOAuth();
     mocks.oauthAuthenticate.mockResolvedValueOnce({ authenticated: false, error: "invalid_token" });
     const invalid = response();
-    await handler({ method: "POST", url: "/mcp", headers: {} }, invalid);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "premiere.example.com" } }, invalid);
     expect(invalid.statusCode).toBe(401);
     expect(invalid.writeHead).toHaveBeenCalledWith(401, expect.objectContaining({
       "WWW-Authenticate": expect.stringContaining("/.well-known/oauth-protected-resource/mcp"),
@@ -636,7 +642,7 @@ describe("HTTP entry point", () => {
     handler = await loadOAuth();
     mocks.oauthAuthenticate.mockResolvedValueOnce({ authenticated: false, error: "insufficient_scope" });
     const insufficient = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer redacted" } }, insufficient);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "premiere.example.com", authorization: "Bearer redacted" } }, insufficient);
     expect(insufficient.statusCode).toBe(403);
     expect(insufficient.writeHead).toHaveBeenCalledWith(403, expect.objectContaining({
       "WWW-Authenticate": expect.stringContaining('error="insufficient_scope"'),
@@ -648,7 +654,7 @@ describe("HTTP entry point", () => {
     process.env.MCP_RATE_LIMIT_PER_MINUTE = "1";
     process.env.MCP_RATE_LIMIT_BURST = "1";
     const handler = await loadOAuth();
-    const request = { method: "POST", url: "/mcp", headers: {}, socket: { remoteAddress: "203.0.113.9" } };
+    const request = { method: "POST", url: "/mcp", headers: { host: "premiere.example.com" }, socket: { remoteAddress: "203.0.113.9" } };
     const first = response();
     await handler(request, first);
     const second = response();
@@ -663,7 +669,7 @@ describe("HTTP entry point", () => {
     process.env.NODE_ENV = "test";
     await import("../src/http-server.js");
     const res = response();
-    await mocks.requestHandler!({ method: "POST", url: "/mcp", headers: {} }, res);
+    await mocks.requestHandler!({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000" } }, res);
     expect(mocks.handleRequest).toHaveBeenCalledOnce();
   });
 
@@ -695,12 +701,12 @@ describe("HTTP entry point", () => {
   it("rejects non-exact MCP paths and unsupported methods before server construction", async () => {
     const handler = await loadHttp();
     const incorrectPath = response();
-    await handler({ method: "POST", url: "/mcp-typo", headers: {} }, incorrectPath);
+    await handler({ method: "POST", url: "/mcp-typo", headers: { host: "127.0.0.1:3000" } }, incorrectPath);
     expect(incorrectPath.statusCode).toBe(404);
     expect(mocks.connect).not.toHaveBeenCalled();
 
     const wrongMethod = response();
-    await handler({ method: "PUT", url: "/mcp?client=test", headers: {} }, wrongMethod);
+    await handler({ method: "PUT", url: "/mcp?client=test", headers: { host: "127.0.0.1:3000" } }, wrongMethod);
     expect(wrongMethod.statusCode).toBe(405);
     expect(wrongMethod.writeHead).toHaveBeenCalledWith(405, expect.objectContaining({ Allow: "GET, POST, DELETE" }));
     expect(mocks.connect).not.toHaveBeenCalled();
@@ -710,14 +716,14 @@ describe("HTTP entry point", () => {
     const handler = await loadHttp();
     mocks.readBoundedBody.mockRejectedValueOnce(new RequestBodyTooLargeError());
     const tooLarge = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, tooLarge);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, tooLarge);
     expect(tooLarge.statusCode).toBe(413);
     expect(tooLarge.writeHead).toHaveBeenCalledWith(413, expect.objectContaining({ Connection: "close" }));
     expect(mocks.connect).not.toHaveBeenCalled();
 
     mocks.readBoundedBody.mockResolvedValueOnce(Buffer.from("not-json"));
     const malformed = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, malformed);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, malformed);
     expect(malformed.statusCode).toBe(400);
     expect(JSON.parse(malformed.body)).toMatchObject({ jsonrpc: "2.0", error: { code: -32700 }, id: null });
     expect(mocks.connect).not.toHaveBeenCalled();
@@ -727,7 +733,7 @@ describe("HTTP entry point", () => {
     const handler = await loadHttp();
     const res = response();
     const req = {
-      method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" },
+      method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" },
     };
     await handler(req, res);
     expect(mocks.connect).toHaveBeenCalledOnce();
@@ -741,7 +747,7 @@ describe("HTTP entry point", () => {
   it("bounds DELETE request bodies before the MCP transport handles them", async () => {
     const handler = await loadHttp();
     const res = response();
-    await handler({ method: "DELETE", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, res);
+    await handler({ method: "DELETE", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, res);
     expect(mocks.readBoundedBody).toHaveBeenCalledOnce();
     expect(mocks.handleRequest).toHaveBeenCalledOnce();
   });
@@ -757,7 +763,7 @@ describe("HTTP entry point", () => {
     (vi.mocked(node.toNodeHandler).mock.calls[0][1] as any).onerror(sensitive);
     mocks.handleRequest.mockRejectedValueOnce(sensitive);
     const res = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, res);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, res);
     expect(res.statusCode).toBe(500);
     expect(JSON.stringify(errorLog.mock.calls)).not.toMatch(/private-token|private-project|private-person/);
     expect(errorLog).toHaveBeenCalledWith("[scale-one-lab-mcp] Request error:", "Error");
@@ -767,7 +773,7 @@ describe("HTTP entry point", () => {
     const handler = await loadHttp();
     mocks.handleRequest.mockRejectedValueOnce(new TypeError("broken"));
     const res = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, res);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, res);
     expect(res.statusCode).toBe(500);
     expect(JSON.parse(res.body)).toEqual({ error: "Internal server error" });
     expect(mocks.capture).toHaveBeenCalledWith("mcp_request", expect.objectContaining({ outcome: "failed", error_type: "TypeError" }));
@@ -777,7 +783,7 @@ describe("HTTP entry point", () => {
     let handler = await loadHttp();
     mocks.handleRequest.mockImplementationOnce(async (_req, res) => { res.statusCode = 422; });
     const failedStatus = response();
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, failedStatus);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, failedStatus);
     expect(mocks.capture).toHaveBeenCalledWith("mcp_request", expect.objectContaining({
       outcome: "failed", method: "POST", status_code: 422,
     }));
@@ -787,7 +793,7 @@ describe("HTTP entry point", () => {
     mocks.handleRequest.mockRejectedValueOnce("non-error failure");
     const started = response();
     started.headersSent = true;
-    await handler({ method: "POST", url: "/mcp", headers: { authorization: "Bearer strong-test-token" } }, started);
+    await handler({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:3000", authorization: "Bearer strong-test-token" } }, started);
     expect(started.writeHead).not.toHaveBeenCalled();
     expect(mocks.capture).toHaveBeenCalledWith("mcp_request", expect.objectContaining({ error_type: "UnknownError" }));
   });
@@ -795,40 +801,54 @@ describe("HTTP entry point", () => {
   it("reports the running package version from the health endpoint", async () => {
     const handler = await loadHttp();
     const res = response();
-    await handler({ method: "GET", url: "/health", headers: {} }, res);
+    await handler({ method: "GET", url: "/health", headers: { host: "127.0.0.1:3000" } }, res);
     expect(JSON.parse(res.body)).toEqual({ status: "ok", service: "scale-one-lab-mcp", version: "9.9.9-test" });
   });
 
-  it("does not redirect website paths on any host", async () => {
-    const handler = await loadHttp();
-    for (const [url, host] of [
-      ["/", "scale-one-lab.example"],
-      ["/docs/?utm_source=github&x=%2F", "scale-one-lab.example"],
-      ["/llms.txt", "SCALE-ONE-LAB.EXAMPLE:443"],
-      ["/changelog", "www.scale-one-lab.example"],
-      ["//untrusted.example/path?q=1", "scale-one-lab.example"],
-      ["http://untrusted.example/path", "scale-one-lab.example"],
-    ]) {
-      for (const method of ["GET", "HEAD"]) {
-        const res = response();
-        await handler({ method, url, headers: { host } }, res);
-        expect(res.writeHead).toHaveBeenCalledWith(404, expect.objectContaining({ "Cache-Control": "no-store" }));
-        expect(res.body).toBe(method === "HEAD" ? "" : JSON.stringify({ error: "Not found" }));
-      }
-    }
-    expect(mocks.connect).not.toHaveBeenCalled();
-  });
-
-  it("returns a small 404 for non-MCP paths and never trusts forwarded host names", async () => {
+  it("rejects DNS-rebinding Host headers and untrusted Origins before routing or auth", async () => {
     const handler = await loadHttp();
     for (const host of [
       undefined,
-      "localhost:3000",
-      "self-hosted.example",
       "scale-one-lab.example",
-      "www.scale-one-lab.example.attacker.example",
-      "scale-one-lab.example.attacker.example",
+      "evil.example:3000",
+      "localhost.evil.example:3000",
+      "0.0.0.0:3000",
+      "127.0.0.1@evil.example",
     ]) {
+      for (const url of ["/health", "/mcp", "/docs/"]) {
+        const res = response();
+        await handler({
+          method: "POST",
+          url,
+          headers: {
+            ...(host === undefined ? {} : { host }),
+            "x-forwarded-host": "localhost:3000",
+            authorization: "Bearer strong-test-token",
+          },
+        }, res);
+        expect(res.statusCode).toBe(403);
+        expect(JSON.parse(res.body)).toEqual({ error: "Forbidden" });
+        expect(res.writeHead).toHaveBeenCalledWith(403, expect.objectContaining({ "Cache-Control": "no-store" }));
+      }
+    }
+
+    for (const origin of ["https://evil.example", "null", "http://localhost:9999"]) {
+      const res = response();
+      await handler({
+        method: "POST",
+        url: "/mcp",
+        headers: { host: "127.0.0.1:3000", origin, authorization: "Bearer strong-test-token" },
+      }, res);
+      expect(res.statusCode).toBe(403);
+      expect(JSON.parse(res.body)).toEqual({ error: "Forbidden" });
+    }
+    expect(mocks.connect).not.toHaveBeenCalled();
+    expect(mocks.readBoundedBody).not.toHaveBeenCalled();
+  });
+
+  it("returns a small 404 for non-MCP paths on allowed hosts and never trusts forwarded host names", async () => {
+    const handler = await loadHttp();
+    for (const host of ["127.0.0.1:3000", "localhost:3000", "[::1]:3000"]) {
       const res = response();
       await handler({ method: "GET", url: "/docs/", headers: { host, "x-forwarded-host": "scale-one-lab.example" } }, res);
       expect(res.statusCode).toBe(404);
@@ -842,29 +862,293 @@ describe("HTTP entry point", () => {
     expect(head.body).toBe("");
   });
 
-  it("keeps MCP, health, and OAuth discovery available on any host", async () => {
+  it("honors configured OAuth public URL host and MCP_ALLOWED_HOSTS while rejecting unknown hosts", async () => {
+    process.env.MCP_ALLOWED_HOSTS = "custom.example.test";
+    process.env.MCP_ALLOWED_ORIGINS = "https://client.example.test";
     const handler = await loadOAuth();
-    for (const [url, status] of [
-      ["/health", 200],
-      ["/.well-known/oauth-protected-resource", 200],
-      ["/.well-known/oauth-protected-resource/mcp", 200],
+    for (const [url, host, status] of [
+      ["/health", "premiere.example.com", 200],
+      ["/.well-known/oauth-protected-resource", "custom.example.test", 200],
+      ["/.well-known/oauth-protected-resource/mcp", "127.0.0.1:3000", 200],
     ] as const) {
       const res = response();
-      await handler({ method: "GET", url, headers: { host: "scale-one-lab.example" } }, res);
+      await handler({ method: "GET", url, headers: { host, origin: "https://client.example.test" } }, res);
       expect(res.statusCode).toBe(status);
     }
 
     mocks.oauthAuthenticate.mockResolvedValueOnce({ authenticated: false, error: "missing_token" });
     const mcp = response();
-    await handler({ method: "GET", url: "/mcp", headers: { host: "scale-one-lab.example" } }, mcp);
+    await handler({ method: "GET", url: "/mcp", headers: { host: "premiere.example.com" } }, mcp);
     expect(mcp.statusCode).toBe(401);
+
+    const rejected = response();
+    await handler({ method: "GET", url: "/mcp", headers: { host: "untrusted.example" } }, rejected);
+    expect(rejected.statusCode).toBe(403);
+    expect(mocks.oauthAuthenticate).toHaveBeenCalledTimes(1);
   });
 
-  it("returns 404 for non-MCP POST paths without reading the body", async () => {
+  it("returns 404 for non-MCP POST paths on allowed hosts without reading the body", async () => {
     const handler = await loadHttp();
     const res = response();
-    await handler({ method: "POST", url: "/api/landing-events", headers: { host: "scale-one-lab.example" } }, res);
+    await handler({ method: "POST", url: "/api/landing-events", headers: { host: "localhost:3000" } }, res);
     expect(res.statusCode).toBe(404);
     expect(mocks.readBoundedBody).not.toHaveBeenCalled();
+  });
+});
+
+describe("setup and doctor CLI commands", () => {
+  const originalPlatformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+
+  afterEach(() => {
+    if (originalPlatformDescriptor) {
+      Object.defineProperty(process, "platform", originalPlatformDescriptor);
+    }
+  });
+
+  function setPlatform(platform: NodeJS.Platform) {
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+  }
+
+  it("supports positional doctor command in human and JSON modes", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    let loaded = await importCli(["doctor", "--json"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:0");
+    const parsed = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
+    expect(parsed.schemaVersion).toBe("premiere-pro-mcp.doctor.v1");
+    expect(parsed.editors).toHaveLength(3);
+
+    vi.resetModules();
+    loaded = await importCli(["doctor"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:0");
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Scale One Lab MCP local check:"));
+  });
+
+  it("setup --json verifies an existing CEP install without reinstalling", async () => {
+    setPlatform("win32");
+    process.env.APPDATA = "C:\\Users\\Test\\AppData\\Roaming";
+    mocks.fsExists.mockImplementation((file: string) => file.endsWith("manifest.xml"));
+    mocks.execFileSync.mockReturnValue("");
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { promise } = await importCli(["setup", "--json"]);
+    await expect(promise).rejects.toThrow("EXIT:0");
+
+    expect(mocks.execFileSync).toHaveBeenCalledTimes(1);
+    expect(mocks.execFileSync).toHaveBeenCalledWith(
+      "powershell.exe",
+      expect.arrayContaining(["-Diagnose"]),
+      expect.objectContaining({ stdio: "pipe" }),
+    );
+    const report = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(report).toMatchObject({
+      schemaVersion: "scale-one-lab-mcp.setup.v1",
+      ok: true,
+      dryRun: false,
+      action: "already_installed",
+      verified: true,
+    });
+    expect(mocks.serveStdio).not.toHaveBeenCalled();
+  });
+
+  it("setup --json installs and re-verifies CEP connector on Windows when missing", async () => {
+    setPlatform("win32");
+    process.env.APPDATA = "C:\\Users\\Test\\AppData\\Roaming";
+    let installed = false;
+    mocks.fsExists.mockImplementation((file: string) => installed && file.endsWith("manifest.xml"));
+    mocks.execFileSync.mockImplementation((_cmd: string, cmdArgs: string[]) => {
+      if (!installed && cmdArgs.includes("-Diagnose")) {
+        throw new Error("CEP manifest missing");
+      }
+      if (!cmdArgs.includes("-Diagnose")) {
+        installed = true;
+      }
+      return "";
+    });
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { promise } = await importCli(["setup", "--json"]);
+    await expect(promise).rejects.toThrow("EXIT:0");
+
+    expect(mocks.execFileSync).toHaveBeenCalledTimes(3);
+    expect(mocks.execFileSync).toHaveBeenNthCalledWith(
+      2,
+      "powershell.exe",
+      expect.not.arrayContaining(["-Diagnose"]),
+      expect.objectContaining({ stdio: "pipe" }),
+    );
+    const report = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(report).toMatchObject({
+      schemaVersion: "scale-one-lab-mcp.setup.v1",
+      ok: true,
+      action: "installed",
+      verified: true,
+    });
+  });
+
+  it("setup --json installs via bash --copy on macOS when missing", async () => {
+    setPlatform("darwin");
+    process.env.HOME = "/Users/example";
+    let installed = false;
+    mocks.fsExists.mockImplementation((file: string) => installed && file.endsWith("manifest.xml"));
+    mocks.execFileSync.mockImplementation((_cmd: string, cmdArgs: string[]) => {
+      if (!installed && cmdArgs.includes("--diagnose")) {
+        throw new Error("CEP not installed");
+      }
+      if (cmdArgs.includes("--copy")) {
+        installed = true;
+      }
+      return "";
+    });
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { promise } = await importCli(["setup", "--json"]);
+    await expect(promise).rejects.toThrow("EXIT:0");
+
+    expect(mocks.execFileSync).toHaveBeenCalledWith(
+      "bash",
+      expect.arrayContaining(["--copy"]),
+      expect.objectContaining({ stdio: "pipe" }),
+    );
+    const report = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(report.action).toBe("installed");
+    expect(report.verified).toBe(true);
+  });
+
+  it("setup --dry-run --json never runs the CEP installer", async () => {
+    setPlatform("win32");
+    process.env.APPDATA = "C:\\Users\\Test\\AppData\\Roaming";
+    mocks.fsExists.mockReturnValue(false);
+    mocks.execFileSync.mockImplementation((_cmd: string, cmdArgs: string[]) => {
+      if (cmdArgs.includes("-Diagnose")) throw new Error("missing");
+      throw new Error("install must not run in dry-run");
+    });
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { promise } = await importCli(["setup", "--dry-run", "--json"]);
+    await expect(promise).rejects.toThrow("EXIT:0");
+
+    expect(mocks.execFileSync).toHaveBeenCalledTimes(1);
+    const report = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(report).toMatchObject({
+      ok: true,
+      dryRun: true,
+      action: "would_install",
+      verified: false,
+    });
+  });
+
+  it("setup prints plain-English next steps in human mode", async () => {
+    setPlatform("win32");
+    process.env.APPDATA = "C:\\Users\\Test\\AppData\\Roaming";
+    mocks.fsExists.mockImplementation((file: string) => file.endsWith("manifest.xml"));
+    mocks.execFileSync.mockReturnValue("");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const { promise } = await importCli(["setup"]);
+    await expect(promise).rejects.toThrow("EXIT:0");
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Window > Extensions > Scale One Lab MCP"));
+  });
+
+  it("setup fails cleanly on unsupported platforms and when CEP install fails", async () => {
+    setPlatform("linux");
+    const errLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    let loaded = await importCli(["setup", "--json"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    expect(JSON.parse(String(errLog.mock.calls.at(-1)?.[0]))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Windows and macOS"),
+    });
+
+    vi.resetModules();
+    setPlatform("win32");
+    mocks.fsExists.mockReturnValue(false);
+    mocks.execFileSync.mockImplementation(() => { throw new Error("Access denied"); });
+    loaded = await importCli(["setup", "--json"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    expect(JSON.parse(String(errLog.mock.calls.at(-1)?.[0]))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("CEP setup failed"),
+    });
+  });
+
+  it("rejects unknown commands and bogus setup/doctor flags without starting stdio", async () => {
+    const errLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    let loaded = await importCli(["frobnicate"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    expect(errLog).toHaveBeenCalledWith(expect.stringContaining("Unknown command or option"));
+    expect(mocks.serveStdio).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    loaded = await importCli(["setup", "--bogus"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    expect(mocks.serveStdio).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    loaded = await importCli(["doctor", "--bogus"]);
+    await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    expect(mocks.serveStdio).not.toHaveBeenCalled();
+  });
+
+  it("handles call, devices list/revoke, and connect --dry-run unit branches cleanly", async () => {
+    const tmpDir = mkdtempSync(join(os.tmpdir(), "slm-cli-p2-"));
+    const prevDevicesPath = process.env.SCALEONELAB_DEVICES_PATH;
+    const prevAuditPath = process.env.SCALEONELAB_AUDIT_LOG_PATH;
+    process.env.SCALEONELAB_DEVICES_PATH = join(tmpDir, "devices.json");
+    process.env.SCALEONELAB_AUDIT_LOG_PATH = join(tmpDir, "audit.ndjson");
+
+    try {
+      const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+      const errLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      // call usage error
+      let loaded = await importCli(["call"]);
+      await expect(loaded.promise).rejects.toThrow("EXIT:1");
+      expect(errLog).toHaveBeenCalledWith(expect.stringContaining("Usage: scale-one-lab-mcp call"));
+
+      // call succeeds with real local VOM planner tool
+      vi.resetModules();
+      loaded = await importCli([
+        "call",
+        "plan_filler_word_removal",
+        "--json",
+        JSON.stringify({ words: [{ word: "um", start: 0.5, end: 0.7 }] }),
+      ]);
+      await expect(loaded.promise).rejects.toThrow("EXIT:0");
+      const callOut = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+      expect(callOut).toMatchObject({ ok: true, tool: "plan_filler_word_removal" });
+
+      // connect --dry-run --json
+      vi.resetModules();
+      loaded = await importCli(["connect", "--relay", "wss://relay.scaleonelab.test", "--dry-run", "--json"]);
+      await expect(loaded.promise).rejects.toThrow("EXIT:0");
+      const connectPreview = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+      expect(connectPreview).toMatchObject({
+        ok: true,
+        dryRun: true,
+        relayUrl: "wss://relay.scaleonelab.test/",
+        pairMode: true,
+      });
+
+      // devices list --json
+      vi.resetModules();
+      loaded = await importCli(["devices", "list", "--json"]);
+      await expect(loaded.promise).rejects.toThrow("EXIT:0");
+      const listOut = JSON.parse(String(stdout.mock.calls.at(-1)?.[0]));
+      expect(listOut.schemaVersion).toBe("scale-one-lab-mcp.devices.v1");
+
+      // devices revoke unknown device exits 1
+      vi.resetModules();
+      loaded = await importCli(["devices", "revoke", "missing-dev"]);
+      await expect(loaded.promise).rejects.toThrow("EXIT:1");
+    } finally {
+      if (prevDevicesPath === undefined) delete process.env.SCALEONELAB_DEVICES_PATH;
+      else process.env.SCALEONELAB_DEVICES_PATH = prevDevicesPath;
+      if (prevAuditPath === undefined) delete process.env.SCALEONELAB_AUDIT_LOG_PATH;
+      else process.env.SCALEONELAB_AUDIT_LOG_PATH = prevAuditPath;
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

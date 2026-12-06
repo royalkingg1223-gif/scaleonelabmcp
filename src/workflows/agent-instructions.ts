@@ -87,6 +87,10 @@ export function buildPremiereInstructions(registeredTools: ReadonlySet<string>):
 
   route(["review_dialogue_candidates", "review_quote_paper_edit", "review_text_changes", "review_sync_evidence", "review_broll_placements"],
     "Start with supplied evidence and no decisions. Review cards, then submit explicit selected/rejected IDs (quote_order for paper edits) with the unchanged review_revision as expected_review_revision. Missing decisions remain pending. These local reviews never create a host apply token, verify current revisions, infer offsets/visual matches, transcribe, translate or mutate. Re-inspect targets and use existing guarded host previews before applying; CSV is inline and formula-neutralized.");
+  route(["analyze_loudness", "normalize_loudness_file"],
+    "Always preview proposed gain, target -14 LUFS / -1 dBTP for delivery shorts, pair dialogue cuts with 40 ms audio crossfades, confirm before applying, and re-measure loudness after edits rather than guessing gain.");
+  route(["rank_short_form_candidates", "plan_filler_word_removal", "detect_silence"],
+    "For VOM one-shot commands (/vom-short, /vom-split-90s, /vom-jcut, /vom-captions, /vom-loudness, /vom-broll-markers), always preview candidate bounds, 9:16 safe zones, and -14 LUFS / -1 dBTP targets before requesting confirmation to apply cuts, preserve deliberate spoken cadence and natural breaths across 40 ms crossfades, and verify results via fresh readback.");
 
   return `Control Adobe Premiere Pro through the tools registered in this MCP session.
 

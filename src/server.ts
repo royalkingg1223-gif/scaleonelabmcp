@@ -95,7 +95,11 @@ import {
   isToolPermitted,
   resolveCapabilities,
 } from "./security/index.js";
-import { capabilitiesForToolInvocation, toolMayChangeState } from "./security/capabilities.js";
+import {
+  capabilitiesForToolInvocation,
+  toolMayChangeState,
+  type CapabilityConfig,
+} from "./security/capabilities.js";
 import { EXTENDSCRIPT_REFERENCE } from "./resources/extendscript-reference.js";
 import { getLiveContextResources } from "./resources/live-context-resources.js";
 import { PROJECT_CONTEXT_RESOURCE } from "./context/project-context-resource.js";
@@ -550,38 +554,82 @@ function withFrameRateDefaultWarning<TArgs, TResult>(tool: { parameters?: unknow
   };
 }
 
-export function createServer(
+export interface ToolPipelineExecutionOptions {
+  signal?: AbortSignal;
+  progressToken?: string | number;
+  notify?: (notification: any) => Promise<void>;
+}
+
+export interface ServerToolPipeline {
+  capabilities: CapabilityConfig;
+  toolPacks: ToolPackSelection;
+  schemaProfile: SchemaProfileSelection;
+  toolModules: Record<string, ToolDef>;
+  invokeRegistered: (
+    name: string,
+    tool: ToolDef,
+    args: unknown,
+    execOptions?: ToolPipelineExecutionOptions,
+  ) => Promise<CallToolResult>;
+  invokeTool: (
+    name: string,
+    args: unknown,
+    execOptions?: ToolPipelineExecutionOptions,
+  ) => Promise<CallToolResult>;
+}
+
+function buildListedToolSchema(name: string, tool: ToolDef, compactGuards: boolean) {
+  const acceptsIdempotencyKey = toolMayChangeState(name);
+  const advertisesGuards = name !== SESSION_GUARD_TOOL_NAME && !compactGuards;
+  const acceptsGuardsUnlisted = name !== SESSION_GUARD_TOOL_NAME && compactGuards;
+  const listedSchema = {
+    ...tool.parameters,
+    properties: {
+      ...(tool.parameters as { properties?: Record<string, unknown> }).properties,
+      ...(acceptsIdempotencyKey ? { idempotency_key: IDEMPOTENCY_KEY_SCHEMA } : {}),
+      ...(advertisesGuards ? {
+        expected_project_path: EXPECTED_PROJECT_PATH_SCHEMA,
+        expected_cep_target: EXPECTED_CEP_TARGET_SCHEMA,
+      } : {}),
+    },
+  };
+  return acceptsGuardsUnlisted
+    ? withUnlistedGuardArguments(jsonSchemaToInputSchema(listedSchema))
+    : jsonSchemaToInputSchema(listedSchema);
+}
+
+export function stripUnsafeCapability(capabilities: CapabilityConfig): CapabilityConfig {
+  if (!capabilities.capabilities.has("unsafe-script")) return capabilities;
+  return {
+    source: capabilities.source,
+    capabilities: new Set([...capabilities.capabilities].filter((capability) => capability !== "unsafe-script")),
+  };
+}
+
+export function createToolExecutionPipeline(
   bridgeOptions: BridgeOptions,
-  serverOptions: ServerOptions = {},
-): McpServer {
-  // Idempotency keys are scoped to this server instance for stdio (one
-  // process). Stateless HTTP constructs a server per request, so those
-  // instances share one process-wide namespace — the same Premiere host —
-  // otherwise a client retry after timeout would apply the edit twice.
+  serverOptions: ServerOptions & { forceStripUnsafeScript?: boolean } = {},
+): ServerToolPipeline {
   const idempotencyNamespace = serverOptions.statelessHttp
     ? STATELESS_HTTP_IDEMPOTENCY_NAMESPACE
     : randomUUID();
 
-  const capabilities = resolveCapabilities();
+  const resolvedCapabilities = resolveCapabilities();
+  const capabilities = (serverOptions.statelessHttp || serverOptions.forceStripUnsafeScript)
+    ? stripUnsafeCapability(resolvedCapabilities)
+    : resolvedCapabilities;
   const schemaProfile: SchemaProfileSelection = serverOptions.schemaProfile === undefined
     ? resolveSchemaProfile()
     : resolveSchemaProfile(serverOptions.schemaProfile, "explicit");
   if (serverOptions.statelessHttp && schemaProfile.compactGuards) {
     throw new Error("Compact schema/session guards are unavailable on stateless HTTP; use the full profile and per-call guards.");
   }
-  // The session guard is per server instance, like idempotency keys: one per
-  // stdio process. Stateless HTTP must not enable it. It is only settable under the compact
-  // profile, where set_session_guard is registered.
   const sessionGuard = new SessionGuardStore();
   const toolPacks = resolveToolSelection(bridgeOptions, serverOptions, capabilities);
   const telemetry = serverOptions.telemetry ?? getTelemetry();
-  // Context consumers must share a single in-memory backend as well as the
-  // durable backends; independent repository instances would otherwise make
-  // a just-captured memory context invisible to plans and reading packs.
   const projectContextRepository = serverOptions.contextRepository ?? new ProjectContextRepository();
   const mediaWatchRegistry = serverOptions.mediaWatchRegistry ?? new MediaWatchRegistry();
 
-  // Collect all tools from each module
   const toolModules = collectTools(
     bridgeOptions,
     capabilities,
@@ -593,6 +641,206 @@ export function createServer(
     serverOptions.bridgeMode ?? resolvePremiereBridgeMode(),
     schemaProfile.compactGuards ? sessionGuard : undefined,
   );
+
+  const invokeRegistered = async (
+    name: string,
+    tool: ToolDef,
+    args: unknown,
+    execOptions: ToolPipelineExecutionOptions = {},
+  ): Promise<CallToolResult> => {
+    const notify = execOptions.notify ?? (async () => {});
+    const signal = execOptions.signal ?? new AbortController().signal;
+    return withInvocationContext({
+      signal,
+      progressToken: execOptions.progressToken,
+      notify: notify as never,
+    }, async () => {
+      const startedAt = Date.now();
+      const { idempotency_key: idempotencyKey, ...callArgs } = (args ?? {}) as Record<string, unknown>;
+      const { expected_project_path: callProjectPath, expected_cep_target: callTarget, ...restArgs } = callArgs;
+      const isSessionGuardTool = name === SESSION_GUARD_TOOL_NAME;
+      const stored: { expected_project_path?: string; expected_cep_target?: unknown } = isSessionGuardTool ? {} : sessionGuard.get();
+      const toolArgs = isSessionGuardTool ? callArgs : restArgs;
+      const expected_project_path = isSessionGuardTool ? undefined : (callProjectPath ?? stored.expected_project_path);
+      const expected_cep_target = isSessionGuardTool ? undefined : (callTarget ?? stored.expected_cep_target);
+      const effectiveArgs = isSessionGuardTool ? callArgs : {
+        ...restArgs,
+        ...(expected_project_path !== undefined ? { expected_project_path } : {}),
+        ...(expected_cep_target !== undefined ? { expected_cep_target } : {}),
+      };
+      const guardedHandler = guardToolHandler(name, withFrameRateDefaultWarning(tool), capabilities);
+      const mutating = capabilitiesForToolInvocation(name, callArgs).some(capability => capability !== "inspect");
+      const operation: { entry: OperationLogEntry | null } = { entry: null };
+      const claim: IdempotencyClaim | null = mutating && typeof idempotencyKey === "string"
+        ? claimIdempotencyKey(name, idempotencyKey, effectiveArgs, () => (operation.entry = beginOperation(name, startedAt)).sequence, startedAt, idempotencyNamespace)
+        : null;
+      if (claim && claim.kind !== "new") return idempotencyResponse(name, claim) as CallToolResult;
+      if (claim && operation.entry) operation.entry.idempotencyKeyHash = claim.record.keyHashPrefix;
+      else if (mutating) operation.entry = beginOperation(name, startedAt);
+      const logEntry = operation.entry;
+      const run = async () => {
+        const structured = (success: boolean, data?: unknown, error?: string) => {
+          const receipt = mutating ? mutationReceipt(success, data, currentInvocation(), name) : undefined;
+          if (logEntry && receipt) finishOperation(logEntry, success, receipt.outcome);
+          return {
+            ...structuredToolResult(name, success, data, error),
+            ...(receipt ? { receipt } : {}),
+          };
+        };
+        try {
+          await reportProgress(0, 1, "Tool started; host completion remains unverified.");
+          const tracksUndo = capabilitiesForToolInvocation(name, callArgs).some((capability) => capability !== "inspect");
+          const work = () => runWithExpectedHostTarget(expected_cep_target,
+            () => runWithUndoTracking(tracksUndo, () => guardedHandler(toolArgs)));
+          const usesHost = deriveToolOperationalCapability(name, tool, capabilities).backends.some(backend => ["cep", "extendscript", "qe", "uxp"].includes(backend));
+          const protectedHostWork = async (): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+            try {
+              const result = (await work()) as { success: boolean; data?: unknown; error?: string };
+              if (currentInvocation()?.dispatched && mutationReceipt(result.success, result.data, currentInvocation(), name).outcome === "unknown") {
+                markHostRecovery(getTempDir(bridgeOptions), "unknown_command_outcome");
+              }
+              return result;
+            } catch (error) {
+              if (currentInvocation()?.dispatched) markHostRecovery(getTempDir(bridgeOptions), "unknown_command_outcome");
+              throw error;
+            }
+          };
+          const result = (await runWithExpectedProject(expected_project_path,
+            () => mutating && usesHost && name !== "acknowledge_operation_recovery" ? withBridgeWorkflow(bridgeOptions, protectedHostWork) : work())) as { success: boolean; data?: unknown; error?: string };
+          let payloadBytes: number | null = null;
+          try { payloadBytes = Buffer.byteLength(JSON.stringify(result.data ?? null)); } catch { /* non-JSON diagnostic */ }
+          recordPerformance({ durationMs: Date.now() - startedAt, payloadBytes, stages: currentInvocation()?.stages ?? {}, cacheHit: (result.data as { analysisCache?: { hit?: boolean } } | undefined)?.analysisCache?.hit ?? null });
+          telemetry.capture("mcp_tool_call", {
+            tool: name,
+            outcome: result.success ? "succeeded" : "failed",
+            duration_ms: Date.now() - startedAt,
+          });
+          if (result.success) {
+            const data = result.data as Record<string, unknown> | undefined;
+            if (
+              data &&
+              data.mimeType === "image/png" &&
+              typeof data.base64 === "string"
+            ) {
+              return {
+                structuredContent: structured(true, Object.fromEntries(Object.entries(data).filter(([key]) => key !== "base64"))),
+                content: [
+                  {
+                    type: "image" as const,
+                    data: data.base64 as string,
+                    mimeType: "image/png" as const,
+                  },
+                  {
+                    type: "text" as const,
+                    text: "Frame captured successfully.",
+                  },
+                ],
+              };
+            }
+            return {
+              structuredContent: structured(true, result.data),
+              content: [
+                {
+                  type: "text" as const,
+                  text: JSON.stringify(result.data, null, 2),
+                },
+              ],
+            };
+          } else {
+            const failureData = (result as { data?: unknown }).data;
+            return {
+              structuredContent: structured(
+                false,
+                failureData,
+                result.error,
+              ),
+              content: [
+                {
+                  type: "text" as const,
+                  text: failureData === undefined || failureData === null
+                    ? `Error: ${result.error}`
+                    : `Error: ${result.error}\nDetails: ${JSON.stringify(failureData, null, 2)}`,
+                },
+              ],
+              isError: true,
+            };
+          }
+        } catch (err) {
+          telemetry.capture("mcp_tool_call", {
+            tool: name,
+            outcome: "failed",
+            duration_ms: Date.now() - startedAt,
+            error_type: telemetryErrorType(err),
+          });
+          return {
+            structuredContent: structured(
+              false,
+              undefined,
+              err instanceof Error ? err.message : String(err),
+            ),
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: ${err instanceof Error ? err.message : String(err)}`,
+              },
+            ],
+            isError: true,
+          };
+        } finally {
+          await reportProgress(1, 1, "Tool returned; inspect its receipt for evidence and partial outcomes.");
+        }
+      };
+      if (!claim) return run();
+      let response: Awaited<ReturnType<typeof run>> | undefined;
+      try {
+        response = await run();
+        return response;
+      } finally {
+        completeIdempotencyKey(claim.record, logEntry?.status === "succeeded", logEntry && logEntry.status !== "running" ? logEntry.outcome : null, response);
+      }
+    });
+  };
+
+  const invokeTool = async (
+    name: string,
+    args: unknown,
+    execOptions: ToolPipelineExecutionOptions = {},
+  ): Promise<CallToolResult> => {
+    const tool = toolModules[name];
+    if (!tool) {
+      return {
+        structuredContent: structuredToolResult(name, false, undefined, `Unknown tool: ${name}`),
+        content: [{ type: "text", text: `Error: Unknown tool: ${name}` }],
+        isError: true,
+      };
+    }
+    const schema = buildListedToolSchema(name, tool, schemaProfile.compactGuards);
+    const validation = await schema["~standard"].validate(args ?? {});
+    if ("issues" in validation && validation.issues) {
+      const msg = `INVALID_ARGUMENT: ${validation.issues.map((issue) => issue.message).join("; ")}`;
+      return {
+        structuredContent: structuredToolResult(name, false, undefined, msg),
+        content: [{ type: "text", text: `Error: ${msg}` }],
+        isError: true,
+      };
+    }
+    return invokeRegistered(name, tool, validation.value, execOptions);
+  };
+
+  return { capabilities, toolPacks, schemaProfile, toolModules, invokeRegistered, invokeTool };
+}
+
+export function createServer(
+  bridgeOptions: BridgeOptions,
+  serverOptions: ServerOptions = {},
+): McpServer {
+  const {
+    capabilities,
+    toolPacks,
+    schemaProfile,
+    toolModules,
+    invokeRegistered,
+  } = createToolExecutionPipeline(bridgeOptions, serverOptions);
 
   const premiereInstructions = buildPremiereInstructions(new Set(
     Object.keys(toolModules).filter((name) =>
@@ -644,30 +892,7 @@ export function createServer(
       continue;
     }
 
-    // Only tools that can change state advertise idempotency_key. A key sent
-    // with a read-only action of a multi-action tool is accepted and ignored.
-    const acceptsIdempotencyKey = toolMayChangeState(name);
-    // The session guard tool carries its own guard schema; every other tool
-    // accepts the guards per call. Under the compact profile the listed schema
-    // omits them (they are still validated and honored when sent).
-    const advertisesGuards = name !== SESSION_GUARD_TOOL_NAME && !schemaProfile.compactGuards;
-    const acceptsGuardsUnlisted = name !== SESSION_GUARD_TOOL_NAME && schemaProfile.compactGuards;
-    const listedSchema = {
-      ...tool.parameters,
-      properties: {
-        ...(tool.parameters as { properties?: Record<string, unknown> }).properties,
-        ...(acceptsIdempotencyKey ? { idempotency_key: IDEMPOTENCY_KEY_SCHEMA } : {}),
-        ...(advertisesGuards ? {
-          expected_project_path: EXPECTED_PROJECT_PATH_SCHEMA,
-          expected_cep_target: EXPECTED_CEP_TARGET_SCHEMA,
-        } : {}),
-      },
-    };
-    const inputSchema = acceptsGuardsUnlisted
-      ? withUnlistedGuardArguments(jsonSchemaToInputSchema(listedSchema))
-      : jsonSchemaToInputSchema(listedSchema);
-    const guardedHandler = guardToolHandler(name, withFrameRateDefaultWarning(tool), capabilities);
-
+    const inputSchema = buildListedToolSchema(name, tool, schemaProfile.compactGuards);
     const annotations = annotationsForTool(name, tool.annotations);
     server.registerTool(
       name,
@@ -678,169 +903,12 @@ export function createServer(
         outputSchema: toolResultOutputSchema,
         annotations,
       },
-      async (args: unknown, ctx) => withInvocationContext({
-        signal: ctx.mcpReq.signal,
-        progressToken: ctx.mcpReq._meta?.progressToken as string | number | undefined,
-        notify: ctx.mcpReq.notify,
-      }, async () => {
-        const startedAt = Date.now();
-        const { idempotency_key: idempotencyKey, ...callArgs } = (args ?? {}) as Record<string, unknown>;
-        const { expected_project_path: callProjectPath, expected_cep_target: callTarget, ...restArgs } = callArgs;
-        // A per-call guard always wins; the session guard fills in when a
-        // call omits one. The session guard tool itself runs unguarded and
-        // receives the guard values as its own arguments.
-        const isSessionGuardTool = name === SESSION_GUARD_TOOL_NAME;
-        const stored: { expected_project_path?: string; expected_cep_target?: unknown } = isSessionGuardTool ? {} : sessionGuard.get();
-        const toolArgs = isSessionGuardTool ? callArgs : restArgs;
-        const expected_project_path = isSessionGuardTool ? undefined : (callProjectPath ?? stored.expected_project_path);
-        const expected_cep_target = isSessionGuardTool ? undefined : (callTarget ?? stored.expected_cep_target);
-        const effectiveArgs = isSessionGuardTool ? callArgs : {
-          ...restArgs,
-          ...(expected_project_path !== undefined ? { expected_project_path } : {}),
-          ...(expected_cep_target !== undefined ? { expected_cep_target } : {}),
-        };
-        const mutating = capabilitiesForToolInvocation(name, callArgs).some(capability => capability !== "inspect");
-        // Claim synchronously, before any await, so two concurrent retries
-        // cannot both start. Read-only invocations are never deduplicated.
-        const operation: { entry: OperationLogEntry | null } = { entry: null };
-        const claim: IdempotencyClaim | null = mutating && typeof idempotencyKey === "string"
-          ? claimIdempotencyKey(name, idempotencyKey, effectiveArgs, () => (operation.entry = beginOperation(name, startedAt)).sequence, startedAt, idempotencyNamespace)
-          : null;
-        if (claim && claim.kind !== "new") return idempotencyResponse(name, claim) as CallToolResult;
-        if (claim && operation.entry) operation.entry.idempotencyKeyHash = claim.record.keyHashPrefix;
-        else if (mutating) operation.entry = beginOperation(name, startedAt);
-        const logEntry = operation.entry;
-        const run = async () => {
-          const structured = (success: boolean, data?: unknown, error?: string) => {
-            const receipt = mutating ? mutationReceipt(success, data, currentInvocation(), name) : undefined;
-            if (logEntry && receipt) finishOperation(logEntry, success, receipt.outcome);
-            return {
-              ...structuredToolResult(name, success, data, error),
-              ...(receipt ? { receipt } : {}),
-            };
-          };
-          try {
-            await reportProgress(0, 1, "Tool started; host completion remains unverified.");
-            // Every call that may change the project records the undo position:
-            // anything that needs more than inspect (edit, and also filesystem or
-            // export tools such as import_*, relink_*, consolidate_* that add
-            // project items). Only inspect-only calls skip it.
-            const tracksUndo = capabilitiesForToolInvocation(name, callArgs).some((capability) => capability !== "inspect");
-            const work = () => runWithExpectedHostTarget(expected_cep_target,
-              () => runWithUndoTracking(tracksUndo, () => guardedHandler(toolArgs)));
-            const usesHost = deriveToolOperationalCapability(name, tool, capabilities).backends.some(backend => ["cep", "extendscript", "qe", "uxp"].includes(backend));
-            const protectedHostWork = async () => {
-              try {
-                const result = await work();
-                if (currentInvocation()?.dispatched && mutationReceipt(result.success, result.data, currentInvocation(), name).outcome === "unknown") {
-                  markHostRecovery(getTempDir(bridgeOptions), "unknown_command_outcome");
-                }
-                return result;
-              } catch (error) {
-                // An earlier command may have written before a later readback or
-                // cancellation failed. Persist uncertainty before releasing the
-                // workflow lease so another backend cannot race the next edit.
-                if (currentInvocation()?.dispatched) markHostRecovery(getTempDir(bridgeOptions), "unknown_command_outcome");
-                throw error;
-              }
-            };
-            const result = await runWithExpectedProject(expected_project_path,
-              () => mutating && usesHost && name !== "acknowledge_operation_recovery" ? withBridgeWorkflow(bridgeOptions, protectedHostWork) : work());
-            let payloadBytes: number | null = null;
-            try { payloadBytes = Buffer.byteLength(JSON.stringify(result.data ?? null)); } catch { /* non-JSON diagnostic */ }
-            recordPerformance({ durationMs: Date.now() - startedAt, payloadBytes, stages: currentInvocation()?.stages ?? {}, cacheHit: (result.data as { analysisCache?: { hit?: boolean } } | undefined)?.analysisCache?.hit ?? null });
-            telemetry.capture("mcp_tool_call", {
-              tool: name,
-              outcome: result.success ? "succeeded" : "failed",
-              duration_ms: Date.now() - startedAt,
-            });
-            if (result.success) {
-              // Special handling for capture_frame: return image content block
-              const data = result.data as Record<string, unknown> | undefined;
-              if (
-                data &&
-                data.mimeType === "image/png" &&
-                typeof data.base64 === "string"
-              ) {
-                return {
-                  structuredContent: structured(true, Object.fromEntries(Object.entries(data).filter(([key]) => key !== "base64"))),
-                  content: [
-                    {
-                      type: "image" as const,
-                      data: data.base64 as string,
-                      mimeType: "image/png" as const,
-                    },
-                    {
-                      type: "text" as const,
-                      text: "Frame captured successfully.",
-                    },
-                  ],
-                };
-              }
-              return {
-                structuredContent: structured(true, result.data),
-                content: [
-                  {
-                    type: "text" as const,
-                    text: JSON.stringify(result.data, null, 2),
-                  },
-                ],
-              };
-            } else {
-              const failureData = (result as { data?: unknown }).data;
-              return {
-                structuredContent: structured(
-                  false,
-                  failureData,
-                  result.error,
-                ),
-                content: [
-                  {
-                    type: "text" as const,
-                    text: failureData === undefined || failureData === null
-                      ? `Error: ${result.error}`
-                      : `Error: ${result.error}\nDetails: ${JSON.stringify(failureData, null, 2)}`,
-                  },
-                ],
-                isError: true,
-              };
-            }
-          } catch (err) {
-            telemetry.capture("mcp_tool_call", {
-              tool: name,
-              outcome: "failed",
-              duration_ms: Date.now() - startedAt,
-              error_type: telemetryErrorType(err),
-            });
-            return {
-              structuredContent: structured(
-                false,
-                undefined,
-                err instanceof Error ? err.message : String(err),
-              ),
-              content: [
-                {
-                  type: "text" as const,
-                  text: `Error: ${err instanceof Error ? err.message : String(err)}`,
-                },
-              ],
-              isError: true,
-            };
-          } finally {
-            await reportProgress(1, 1, "Tool returned; inspect its receipt for evidence and partial outcomes.");
-          }
-        };
-        if (!claim) return run();
-        let response: Awaited<ReturnType<typeof run>> | undefined;
-        try {
-          response = await run();
-          return response;
-        } finally {
-          // A call that ended without a recorded receipt keeps an unknown outcome
-          // and is never retried blindly under the same key.
-          completeIdempotencyKey(claim.record, logEntry?.status === "succeeded", logEntry && logEntry.status !== "running" ? logEntry.outcome : null, response);
-        }
-      }),
+      async (args: unknown, ctx) =>
+        invokeRegistered(name, tool, args, {
+          signal: ctx.mcpReq.signal,
+          progressToken: ctx.mcpReq._meta?.progressToken as string | number | undefined,
+          notify: ctx.mcpReq.notify,
+        }),
     );
   }
 
