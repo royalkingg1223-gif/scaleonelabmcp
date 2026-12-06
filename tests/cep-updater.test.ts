@@ -50,7 +50,7 @@ describe("CEP connector updater", () => {
       "dist-tags": { latest: "v1.14.8" },
     });
 
-    expect(updater.LATEST_PACKAGE_API).toBe("https://registry.npmjs.org/@scaleonelab%2Fscale-one-lab-mcp/latest");
+    expect(updater.LATEST_PACKAGE_API).toBe("https://registry.npmjs.org/scaleonelabmcp/latest");
     expect(update).toEqual({
       currentVersion: "1.14.7",
       latestVersion: "1.14.8",
@@ -75,7 +75,7 @@ describe("CEP connector updater", () => {
     expect(script).toContain("while (Get-Process -Name $premiereProcesses");
     expect(script).toContain("Start-Sleep -Seconds 2");
     expect(script).toContain("Get-Command npm.cmd");
-    expect(script).toContain("& $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'");
+    expect(script).toContain("& $npmCommand install --global 'scaleonelabmcp@latest'");
     expect(script).toContain("& $cliPath --install-cep");
     expect(script).toContain("premiere-pro-mcp.desktop-update.v1");
     expect(script).not.toContain("Stop-Process");
@@ -102,7 +102,7 @@ describe("CEP connector updater", () => {
 
     expect(scheduled.statusPath).toBe("C:\\Temp\\scale-one-lab-mcp-update-abcdef.json");
     expect(writes.get("C:\\Temp\\scale-one-lab-mcp-update-abcdef.ps1"))
-      .toContain("& $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'");
+      .toContain("& $npmCommand install --global 'scaleonelabmcp@latest'");
     expect(spawn).toHaveBeenCalledWith(
       "powershell.exe",
       ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Temp\\scale-one-lab-mcp-update-abcdef.ps1"],

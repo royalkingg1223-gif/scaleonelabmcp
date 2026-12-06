@@ -22,7 +22,7 @@ import {
 import { applyDoctorRepairPlan } from "./doctor-repairs.js";
 import { readEnvValue } from "./env-config.js";
 import { createLazyUxpStart, LazyUxpStart } from "./uxp-lazy-start.js";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { compareVersions, fetchLatestNpmVersion } from "./update.js";
 import { parseClientConfigAction, renderClientConfig } from "./client-config.js";
 import {
@@ -34,7 +34,14 @@ import {
 } from "./client-install.js";
 import { findStoredDevice, listPairedDevices, revokeLocalDevice, savePairedDevice } from "./remote/device-store.js";
 import { createScopedVomRunner } from "./remote/scoped-tool-runner.js";
-import { RelayAgentSession, validateRelayWebSocketUrl } from "./remote/relay-client.js";
+import {
+  RelayAgentSession,
+  newAgentSecret,
+  newDeviceId,
+  relayHttpBase,
+  relayMcpUrl,
+  validateRelayWebSocketUrl,
+} from "./remote/relay-client.js";
 import { inspectResolveEnvironment, runResolveTool } from "./adapters/resolve-adapter.js";
 import { inspectCapCutEnvironment, runCapCutTool } from "./adapters/capcut-adapter.js";
 
@@ -98,7 +105,7 @@ function isGlobalNpmInstallation(globalRoot: string | undefined): boolean {
 async function checkForPackageUpdate(): Promise<{ currentVersion: string; latestVersion: string; updateAvailable: boolean }> {
   const pkg = await import("../package.json", { with: { type: "json" } });
   const currentVersion = String(pkg.default.version ?? "unknown");
-  const latestVersion = await fetchLatestNpmVersion(String(pkg.default.name ?? "@scaleonelab/scale-one-lab-mcp"));
+  const latestVersion = await fetchLatestNpmVersion(String(pkg.default.name ?? "scaleonelabmcp"));
   return {
     currentVersion,
     latestVersion,
@@ -136,7 +143,7 @@ async function runPackageUpdate(apply: boolean): Promise<void> {
   const npm = npmInvocation();
   console.log(`Updating scale-one-lab-mcp ${update.currentVersion} → ${update.latestVersion} and refreshing the Premiere connector...`);
   try {
-    execFileSync(npm.command, [...npm.prefix, "install", "--global", "@scaleonelab/scale-one-lab-mcp@latest"], {
+    execFileSync(npm.command, [...npm.prefix, "install", "--global", "scaleonelabmcp@latest"], {
       stdio: "inherit",
       windowsHide: true,
     });
@@ -229,8 +236,8 @@ Usage:
                                  Install local MCP config, VOM skills, and OpenCode slash commands for a coding agent client
   scale-one-lab-mcp doctor [--json] [--plan-fixes] [--apply-fixes [--confirm-premiere-closed]]
                                  Check local install, detected editors, and configuration
-  scale-one-lab-mcp connect [--relay <wss://url>] [--pair] [--dry-run] [--json]
-                                 Connect outbound WebSocket to a pairing relay for Grok / remote VOM calls
+  scale-one-lab-mcp connect [--relay <https://team-relay>] [--pair] [--key <enrollKey>] [--show-token] [--dry-run] [--json]
+                                 Link this PC to your team relay so Grok can edit Premiere (prints the Grok URL + token on first run)
   scale-one-lab-mcp devices <list|revoke <deviceId>> [--json]
                                  List or revoke paired relay devices cleanly
   scale-one-lab-mcp call <tool> [--editor <premiere|resolve|capcut>] [--json <argsJson>]
@@ -337,7 +344,7 @@ if (doctorCommandRequested || args.includes("--support-bundle")) {
     process.exit(1);
   }
   const pkg = await import("../package.json", { with: { type: "json" } }).catch(
-    () => ({ default: { name: "@scaleonelab/scale-one-lab-mcp", version: "unknown", homepage: "https://github.com/royalkingg1223-gif/scaleonelabmcp" } }),
+    () => ({ default: { name: "scaleonelabmcp", version: "unknown", homepage: "https://github.com/royalkingg1223-gif/scaleonelabmcp" } }),
   );
   if (args.includes("--support-bundle")) {
     // A support bundle is JSON by default so it can be attached to an issue or
@@ -778,8 +785,7 @@ if (args[0] === "devices") {
     let remoteRevoked = false;
     if (stored?.relayUrl && stored.agentSecret) {
       try {
-        const httpBase = stored.relayUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/agent\/ws.*$/i, "").replace(/\/+$/, "");
-        const res = await fetch(`${httpBase}/devices/revoke`, {
+        const res = await fetch(`${relayHttpBase(stored.relayUrl)}/devices/revoke`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ deviceId, agentSecret: stored.agentSecret }),
@@ -805,32 +811,37 @@ if (args[0] === "connect") {
   const wantsJson = args.includes("--json");
   const dryRun = args.includes("--dry-run");
   const pairMode = args.includes("--pair");
+  const showToken = args.includes("--show-token");
   let relayUrlArg: string | undefined;
-  for (let i = 1; i < args.length; i++) {
-    const token = args[i];
-    if (token === "--json" || token === "--dry-run" || token === "--pair") continue;
-    if (token === "--relay") {
-      relayUrlArg = args[i + 1];
-      if (!relayUrlArg) {
-        console.error("--relay requires a wss:// URL.");
-        process.exit(1);
-      }
-      i++;
-    } else if (token.startsWith("--relay=")) {
-      relayUrlArg = token.slice("--relay=".length);
-    } else {
-      const msg = `Unknown option for connect: ${token}`;
-      console.error(wantsJson ? JSON.stringify({ ok: false, error: msg }) : msg);
-      process.exit(1);
-    }
-  }
-  const relayInput = relayUrlArg ?? process.env.PREMIERE_RELAY_URL ?? "";
+  let enrollKey: string | undefined = process.env.PREMIERE_RELAY_KEY || undefined;
   const failConnect = (message: string): never => {
     console.error(wantsJson ? JSON.stringify({ ok: false, error: message }) : message);
     process.exit(1);
   };
+  for (let i = 1; i < args.length; i++) {
+    const token = args[i];
+    if (token === "--json" || token === "--dry-run" || token === "--pair" || token === "--show-token") continue;
+    if (token === "--relay" || token === "--key") {
+      const value = args[i + 1];
+      if (!value || value.startsWith("--")) {
+        failConnect(token === "--relay" ? "--relay requires your team's relay URL (https://...)." : "--key requires the team enroll key.");
+      }
+      if (token === "--relay") relayUrlArg = value;
+      else enrollKey = value;
+      i++;
+    } else if (token.startsWith("--relay=")) {
+      relayUrlArg = token.slice("--relay=".length);
+    } else if (token.startsWith("--key=")) {
+      enrollKey = token.slice("--key=".length);
+    } else {
+      failConnect(`Unknown option for connect: ${token}`);
+    }
+  }
+  // After the first pairing, plain `connect` reuses the remembered relay.
+  const rememberedRelay = listPairedDevices().filter((d) => !d.revoked && d.tokenId).at(-1)?.relayUrl;
+  const relayInput = relayUrlArg ?? process.env.PREMIERE_RELAY_URL ?? rememberedRelay ?? "";
   if (!relayInput) {
-    failConnect("Missing --relay <wss://url> or PREMIERE_RELAY_URL environment variable.");
+    failConnect("First time? Run: scale-one-lab-mcp connect --relay https://<your-team-relay> (ask your admin for the URL).");
   }
   const validatedRelayUrl = (() => {
     try {
@@ -842,64 +853,117 @@ if (args[0] === "connect") {
     }
   })();
 
-  const existingDevices = listPairedDevices().filter((d) => !d.revoked && d.relayUrl === validatedRelayUrl);
-  const existingRecord = existingDevices[0] ? findStoredDevice(existingDevices[0].deviceId) : null;
-  const deviceId = pairMode || !existingRecord ? `dev-${randomUUID().slice(0, 8)}` : existingRecord.deviceId;
-  const agentSecret = pairMode || !existingRecord ? randomBytes(24).toString("hex") : existingRecord.agentSecret;
+  const mcpUrl = relayMcpUrl(validatedRelayUrl);
+  const activeOnRelay = listPairedDevices()
+    .filter((d) => !d.revoked && d.tokenId && d.relayUrl === validatedRelayUrl)
+    .map((d) => findStoredDevice(d.deviceId))
+    .filter((d): d is NonNullable<typeof d> => d !== null);
+  const existingRecord = activeOnRelay.at(-1) ?? null;
+
+  const printGrokSetup = (token: string | undefined, expiresAt: string | undefined) => {
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify({ event: "grok_setup", mcpUrl, token, expiresAt })}\n`);
+      return;
+    }
+    console.log([
+      "",
+      "Paired. Add this MCP server to your Grok bot (or any cloud AI that takes a remote MCP URL):",
+      "",
+      `  Server URL : ${mcpUrl}`,
+      `  Token      : ${token ?? "(not stored on this PC; run connect --pair for a new one)"}`,
+      "  Header     : Authorization: Bearer <Token>",
+      "  Label      : premiere",
+      "",
+      `Token expires ${expiresAt ?? "in 90 days"}. Treat it like a password.`,
+      "Show it again: scale-one-lab-mcp connect --show-token",
+      "",
+    ].join("\n"));
+  };
+
+  if (showToken) {
+    if (!existingRecord) failConnect("This PC is not paired with that relay yet. Run: scale-one-lab-mcp connect --pair");
+    printGrokSetup(existingRecord!.grokToken, existingRecord!.expiresAt);
+    process.exit(0);
+  }
+
   const needsPair = pairMode || !existingRecord;
+  const deviceId = needsPair ? newDeviceId() : existingRecord!.deviceId;
+  const agentSecret = needsPair ? newAgentSecret() : existingRecord!.agentSecret;
 
   if (dryRun) {
-    const bridgeOptions = { tempDir: process.env.PREMIERE_TEMP_DIR };
-    const runner = createScopedVomRunner(bridgeOptions);
+    const runner = createScopedVomRunner({ tempDir: process.env.PREMIERE_TEMP_DIR });
     const preview = {
       schemaVersion: "scale-one-lab-mcp.connect.v1",
       ok: true,
       dryRun: true,
       deviceId,
       relayUrl: validatedRelayUrl,
+      mcpUrl,
       pairMode: needsPair,
       allowedTools: [...runner.allowedTools].sort(),
     };
     if (wantsJson) {
       process.stdout.write(`${JSON.stringify(preview, null, 2)}\n`);
     } else {
-      console.log(`Ready to dial ${validatedRelayUrl} as ${deviceId} (${runner.allowedTools.size} VOM tools).`);
+      console.log(`Ready to dial ${validatedRelayUrl} (${needsPair ? "will pair" : "already paired"}, ${runner.allowedTools.size} VOM tools).`);
     }
     process.exit(0);
   }
 
-  savePairedDevice({
-    deviceId,
-    relayUrl: validatedRelayUrl,
-    agentSecret,
-    createdAt: new Date().toISOString(),
-  });
   const runner = createScopedVomRunner({
     tempDir: process.env.PREMIERE_TEMP_DIR,
     timeoutMs: process.env.PREMIERE_TIMEOUT_MS ? parseInt(process.env.PREMIERE_TIMEOUT_MS, 10) : undefined,
   });
+  let exitCode = 0;
   const session = new RelayAgentSession({
     relayUrl: validatedRelayUrl,
     deviceId,
     agentSecret,
     pairMode: needsPair,
+    enrollKey,
     executor: runner,
-    onPairingCode: (code, expiresAt) => {
-      if (wantsJson) {
-        process.stdout.write(`${JSON.stringify({ event: "pairing_code", deviceId, code, expiresAt })}\n`);
-      } else {
-        console.log(`Pairing code: ${code} (expires ${expiresAt}). Device: ${deviceId}`);
+    onPaired: (info) => {
+      // Save only after the relay confirmed, so a failed pairing leaves nothing half-done.
+      savePairedDevice({
+        deviceId,
+        relayUrl: validatedRelayUrl,
+        agentSecret,
+        tokenId: info.tokenId,
+        grokToken: info.token,
+        createdAt: new Date().toISOString(),
+        expiresAt: info.expiresAt,
+      });
+      printGrokSetup(info.token, info.expiresAt);
+      // A fresh pairing retires this PC's older devices on the same relay (old tokens stop working).
+      for (const old of activeOnRelay) {
+        revokeLocalDevice(old.deviceId);
+        void fetch(`${relayHttpBase(validatedRelayUrl)}/devices/revoke`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: old.deviceId, agentSecret: old.agentSecret }),
+        }).catch(() => undefined);
       }
     },
     onStatus: (status) => {
       if (wantsJson) {
-        process.stdout.write(`${JSON.stringify({ event: "status", deviceId, status })}\n`);
+        process.stdout.write(`${JSON.stringify({ event: "status", status })}\n`);
+        return;
+      }
+      if (status === "connected") {
+        console.log("Connected. Your AI can now edit in Premiere Pro. Keep this window open (Ctrl+C to stop).");
+      } else if (status === "unauthorized" || status === "revoked" || status === "already-paired") {
+        exitCode = 1;
+        console.error(`Relay refused this PC (${status}). Pair again: scale-one-lab-mcp connect --pair`);
+      } else if (status === "forbidden" || status === "pairing-failed" || status === "rejected") {
+        exitCode = 1;
+        console.error(`Relay refused pairing (${status}). Check the relay URL, and the --key if your team uses one.`);
       } else {
-        debugLog(`Relay status (${deviceId}): ${status}`);
+        debugLog(`Relay status: ${status}`);
       }
     },
     onError: (err) => {
-      console.error(`[scale-one-lab-mcp] ${err.message}`);
+      debugLog(err.message);
+      if (err.message.startsWith("Pairing failed")) console.error(err.message);
     },
   });
   await new Promise<void>((resolve) => {
@@ -909,9 +973,15 @@ if (args[0] === "connect") {
     };
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
+    const watchdog = setInterval(() => {
+      if (exitCode !== 0) {
+        clearInterval(watchdog);
+        shutdown();
+      }
+    }, 200);
     session.start();
   });
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 if (args.length > 0) {

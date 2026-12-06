@@ -6,7 +6,7 @@ function publicApi(options: { failGithub?: boolean; mismatchedWindow?: boolean; 
   return async (url: string) => {
     const requestUrl = new URL(url);
     const ours = requestUrl.pathname === "/repos/royalkingg1223-gif/scaleonelabmcp" ||
-      requestUrl.pathname === "/downloads/point/last-week/@scaleonelab/scale-one-lab-mcp";
+      requestUrl.pathname === "/downloads/point/last-week/scaleonelabmcp";
     if (requestUrl.hostname === "api.github.com" && requestUrl.pathname === "/search/repositories") return { ok: true, json: async () => ({
       incomplete_results: options.incompleteSearch ?? false,
       total_count: 47,
@@ -24,7 +24,7 @@ function publicApi(options: { failGithub?: boolean; mismatchedWindow?: boolean; 
       }) };
     }
     return { ok: true, json: async () => ({
-      package: ours ? "@scaleonelab/scale-one-lab-mcp" : "adobe-premiere-pro-mcp",
+      package: ours ? "scaleonelabmcp" : "adobe-premiere-pro-mcp",
       downloads: ours ? 1897 : 1123, start: "2026-08-31",
       end: options.mismatchedWindow && !ours ? "2026-09-05" : "2026-09-06",
     }) };

@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { BridgeOptions } from "../bridge/file-bridge.js";
-import { createToolExecutionPipeline, type ServerOptions } from "../server.js";
+import {
+  createToolExecutionPipeline,
+  listPipelineTools,
+  type ListedPipelineTool,
+  type ServerOptions,
+} from "../server.js";
 import { UNSAFE_TOOL_NAMES } from "../security/capabilities.js";
 import { WORKFLOW_TOOL_PACKS } from "../workflows/tool-packs.js";
 import { appendAuditLog, type RemoteTransportKind } from "./audit-log.js";
@@ -29,6 +34,8 @@ export interface ScopedToolCallResponse {
 
 export interface ScopedVomRunner {
   readonly allowedTools: ReadonlySet<string>;
+  /** Real MCP schemas for the VOM tools this PC will run. Sent to Grok via the relay. */
+  listTools(): ListedPipelineTool[];
   call(tool: string, args: unknown, context: ScopedToolCallContext): Promise<ScopedToolCallResponse>;
 }
 
@@ -51,6 +58,10 @@ export function createScopedVomRunner(
 
   return {
     allowedTools: VOM_REMOTE_TOOLS,
+    listTools() {
+      return listPipelineTools(getPipeline()).filter((tool) =>
+        VOM_REMOTE_TOOLS.has(tool.name) && !UNSAFE_TOOL_NAMES.has(tool.name));
+    },
     async call(tool: string, args: unknown, context: ScopedToolCallContext): Promise<ScopedToolCallResponse> {
       const startedAt = Date.now();
       const requestId = context.requestId ?? randomUUID();

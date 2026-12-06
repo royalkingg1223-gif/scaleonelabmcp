@@ -2,7 +2,7 @@
   "mcpServers": {
     "premiere-pro": {
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+      "args": ["-y", "scaleonelabmcp@1.32.0"]
     }
   }
 }

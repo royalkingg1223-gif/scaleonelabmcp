@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const PACKAGE_NAME = "@scaleonelab/scale-one-lab-mcp";
+const PACKAGE_NAME = "scaleonelabmcp";
 const OUTPUT_PATH = resolve("tests/fixtures/published-tool-catalog.json");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 

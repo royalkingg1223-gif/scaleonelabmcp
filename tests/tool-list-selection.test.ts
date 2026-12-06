@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer, resolveToolSelection } from "../src/server.js";
+import { WORKFLOW_TOOL_PACKS } from "../src/workflows/tool-packs.js";
+import { VOM_TOOL_NAMES as RELAY_VOM_TOOL_NAMES } from "../relay/src/security.js";
+
+/** Backticked snake_case words in VOM skills that are arguments or presets, not tools. */
+const NON_TOOL_SKILL_TOKENS = new Set(["expected_project_path", "idempotency_key", "netflix_adult", "social_9x16"]);
 
 const quietTelemetry = { enabled: false, capture() {}, async shutdown() {} };
 
@@ -85,8 +91,25 @@ describe("PREMIERE_MCP_TOOL_LIST", () => {
   it("ships fork/packs/vom.txt matching the curated vom workflow pack without unsafe scripting", async () => {
     const vomFileTools = readPackFile("fork/packs/vom.txt");
     expect(vomFileTools.length).toBeGreaterThanOrEqual(10);
-    expect(vomFileTools.length).toBeLessThanOrEqual(20);
+    expect(vomFileTools.length).toBeLessThanOrEqual(40);
     expect(new Set(vomFileTools).size).toBe(vomFileTools.length);
+
+    // One list, three copies: the pack, the shipped file, and the relay edge allowlist.
+    const vomPack = WORKFLOW_TOOL_PACKS.find((pack) => pack.name === "vom")!;
+    expect(vomFileTools).toEqual([...vomPack.tools]);
+    expect([...RELAY_VOM_TOOL_NAMES]).toEqual([...vomPack.tools].sort());
+
+    // Every tool a VOM skill tells the agent to call must be reachable in the pack.
+    const skillsDir = join(process.cwd(), "plugins", "vom-commands", "skills");
+    for (const skill of readdirSync(skillsDir)) {
+      const text = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      const referenced = [...text.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)]
+        .map((match) => match[1])
+        .filter((name) => !NON_TOOL_SKILL_TOKENS.has(name));
+      for (const name of referenced) {
+        expect(vomPack.tools, `${skill} calls ${name}`).toContain(name);
+      }
+    }
     const selection = resolveToolSelection({ timeoutMs: 50 }, { toolList: vomFileTools.join(",") });
     expect(selection.explicitTools).toEqual(vomFileTools);
 

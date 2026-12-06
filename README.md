@@ -12,7 +12,7 @@
 [![npm](https://img.shields.io/badge/npm-publication%20pending-black.svg)](#installation-through-npm)
 [![GitHub](https://img.shields.io/badge/GitHub-scaleonelabmcp-black.svg)](https://github.com/royalkingg1223-gif/scaleonelabmcp)
 
-[Overview](#what-is-scale-one-lab-mcp) · [Install](#installation-through-npm) · [Clients](#client-configuration) · [Verify](#first-connection-verification) · [Tools](#available-mcp-tools-and-feature-categories) · [Troubleshooting](#troubleshooting) · [Documentation](#documentation-map) · [License](#license-and-attribution)
+[Install](#1-install-on-the-editing-pc) · [Grok bot](#2a-grok-bot-cloud) · [Coding agents](#2b-coding-agents-on-the-same-pc) · [Prompts](#3-prompt-it) · [Security](#security-in-one-minute) · [Full reference](#what-is-scale-one-lab-mcp) · [License](#license-and-attribution)
 
 </div>
 
@@ -21,6 +21,113 @@
 *This is an illustrated architecture diagram, not a Premiere panel screenshot or licensed-host proof.*
 
 > **Release status:** Version 1.32.0 is prepared for the initial Scale One Lab MCP publication. The npm package, GitHub Releases, and MCP Registry listing are not live yet. Use the source installation below until the package is published. See [`docs/release-facts.md`](docs/release-facts.md) for the source-derived release record.
+
+**One plugin = an MCP server + editing skills.** It lets an AI agent edit in Adobe Premiere Pro on your PC: Grok bots in the cloud, and coding agents like Claude Code, Codex, Antigravity, Gemini CLI, OpenCode and Cursor on the same PC. You type a prompt or a slash command, the agent plans the edit, shows you a preview, and applies it after you say yes.
+
+| Editor | Status |
+| --- | --- |
+| Adobe Premiere Pro (Windows, macOS) | Works. CEP panel for 2020–2026, UXP panel for 25.6+. |
+| DaVinci Resolve, CapCut | Early adapters (`setup --editor resolve\|capcut`). Not yet tested against the live apps. |
+
+## Quick start
+
+### 1. Install on the editing PC
+
+You need [Node.js LTS](https://nodejs.org) (20.19 or newer) and [Git](https://git-scm.com). Close Premiere first.
+
+**Windows** (PowerShell):
+
+```powershell
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
+powershell -ExecutionPolicy Bypass -File scripts\setup-editor-pc.ps1
+```
+
+**macOS** (Terminal):
+
+```bash
+git clone https://github.com/royalkingg1223-gif/scaleonelabmcp.git
+cd scaleonelabmcp
+npm ci && npm run build && npm run install-cep && npm install -g .
+```
+
+Then open Premiere Pro and **Window → Extensions → Scale One Lab MCP**. Keep that panel open while an agent works.
+
+Optional: install [FFmpeg](https://ffmpeg.org) for loudness and silence detection (`winget install Gyan.FFmpeg` or `brew install ffmpeg`).
+
+### 2a. Grok bot (cloud)
+
+Grok lives in the cloud, so it reaches your PC through a small relay that your team deploys once. Your PC only dials out: no open ports, no static IP.
+
+1. **Admin, once:** deploy the relay in [`relay/`](relay/) to Cloudflare and share its URL. Steps: [docs/grok-bot.md](docs/grok-bot.md#1-admin-deploy-the-relay-once-per-team-about-10-minutes).
+2. **Editor, once:** with Premiere open, run
+
+   ```powershell
+   scale-one-lab-mcp connect --relay https://<your-team-relay>
+   ```
+
+   It prints a **Server URL** and a **Token**.
+3. **In Grok:** add a remote MCP server with that URL and the header `Authorization: Bearer <Token>`. Paste the [instruction block](docs/grok-bot.md#4-paste-this-into-the-grok-bots-instructions) into the bot's instructions.
+4. **Every day:** run `scale-one-lab-mcp connect` and keep the window open.
+
+Full guide, revoking, and limits: [docs/grok-bot.md](docs/grok-bot.md).
+
+### 2b. Coding agents on the same PC
+
+Local agents start the MCP server themselves, so there is no relay and no token. Run one line from the repo folder, then restart the agent:
+
+| Agent | Command | What it adds |
+| --- | --- | --- |
+| Claude Code | `node dist/index.js --install-client claude` | MCP server + 7 skills (`/vom-short` …) |
+| Codex | `node dist/index.js --install-client codex` | MCP server + 7 skills |
+| OpenCode | `node dist/index.js --install-client opencode` | MCP server + skills + slash commands |
+| Antigravity, Gemini CLI, Cursor, Windsurf, VS Code | `node dist/index.js --print-client-config claude` | Prints a JSON entry. Paste it under `mcpServers` in the agent's MCP config (Antigravity: `mcp_config.json`; Gemini CLI: `~/.gemini/settings.json`). |
+
+Skills for Antigravity live in [`plugins/vom-commands/`](plugins/vom-commands/); for Claude Code plugins in [`claude-plugins/`](claude-plugins/).
+
+On Windows, `scripts\setup-editor-pc.ps1 -Client claude` (or `codex`, `opencode`) does the install and this step together.
+
+### 3. Prompt it
+
+Start every session with: **"Check the Premiere connection."**
+
+| Slash command / skill | What it does |
+| --- | --- |
+| `vom-short` | Finds the best ≤90 s moment, cuts it on word boundaries, reframes to 9:16, adds captions, checks loudness. |
+| `vom-split-90s` | Splits a long sequence into sentence-bounded parts under 90 s. |
+| `vom-jcut` | Adds J-cuts: audio leads the picture by 0.25–1 s with 40 ms crossfades. |
+| `vom-captions` | Plans, styles and places captions inside the Reels/Shorts safe zone. |
+| `vom-loudness` | Measures and fixes loudness to −14 LUFS / −1 dBTP. |
+| `vom-broll-markers` | Drops B-roll markers on the words that match. |
+
+Plain prompts work too:
+
+- "Remove the filler words and long pauses from the active sequence. Show me the list first."
+- "Make a 60-second Short from 12:04 to 13:10 with captions."
+- "Normalize the dialogue to −14 LUFS and tell me the before and after."
+
+The agent always previews, backs up the project before big edits, and reads the timeline back after each change. Undo with Ctrl+Z in Premiere.
+
+### Security in one minute
+
+- Raw script tools (`execute_extendscript`, `send_raw_script`, `evaluate_expression`) are off by default and are **always** blocked for Grok, at the relay and on the PC.
+- Grok can only call the 38 editing tools in the [`vom` pack](fork/packs/vom.txt).
+- The relay stores tokens and PC secrets only as hashes. A paired PC cannot be taken over by re-pairing its id.
+- Tokens last 90 days. Revoke any time: `scale-one-lab-mcp devices revoke <deviceId>`. `connect --pair` issues a new token and kills the old one.
+- Every remote call is logged on the PC (tool name, time, result; no prompts, media names or paths).
+
+### Common problems
+
+| Problem | Fix |
+| --- | --- |
+| "Your editing PC is offline" in Grok | Open Premiere and run `scale-one-lab-mcp connect` on that PC. |
+| "Relay refused this PC" | Run `scale-one-lab-mcp connect --pair` for a new token, then update it in Grok. |
+| Agent can't see Premiere | Open **Window → Extensions → Scale One Lab MCP** in Premiere, then ask the agent to check the connection again. |
+| Panel missing in Premiere | Close Premiere, run `scale-one-lab-mcp --install-cep`, reopen. Run `scale-one-lab-mcp doctor` for a full check. |
+
+---
+
+*Everything below is the full reference.*
 
 ## What is Scale One Lab MCP?
 
@@ -103,13 +210,13 @@ See [`docs/hosted-mcp-product-boundary.md`](docs/hosted-mcp-product-boundary.md)
 The npm package is prepared but not yet published. Check availability first:
 
 ```bash
-npm view @scaleonelab/scale-one-lab-mcp version
+npm view scaleonelabmcp version
 ```
 
 After the 1.32.0 package is published, install it globally:
 
 ```bash
-npm install -g @scaleonelab/scale-one-lab-mcp@1.32.0
+npm install -g scaleonelabmcp@1.32.0
 ```
 
 Verify the installation:
@@ -122,7 +229,7 @@ scale-one-lab-mcp --help
 To run without a global install after publication:
 
 ```bash
-npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --version
+npx -y scaleonelabmcp@1.32.0 --version
 ```
 
 Every client example below also works with a local source build. Replace the `npx` command with the absolute-path entry printed by `--print-client-config`.
@@ -174,7 +281,7 @@ npm run install-cep
 To use the prepared release pin after publication:
 
 ```bash
-npx -y @scaleonelab/scale-one-lab-mcp@1.32.0 --install-cep
+npx -y scaleonelabmcp@1.32.0 --install-cep
 ```
 
 Restart Premiere and open **Window → Extensions → Scale One Lab MCP**.
@@ -233,7 +340,7 @@ Open **Settings → Developer → Edit Config** and merge this into the `mcpServ
   "mcpServers": {
     "scale-one-lab-mcp": {
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"],
+      "args": ["-y", "scaleonelabmcp@1.32.0"],
       "env": {
         "PREMIERE_UXP_TOKEN": ""
       }
@@ -253,7 +360,7 @@ Open Cursor's MCP settings and add this entry, or merge it into the local `mcpSe
   "mcpServers": {
     "scale-one-lab-mcp": {
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+      "args": ["-y", "scaleonelabmcp@1.32.0"]
     }
   }
 }
@@ -269,7 +376,7 @@ Run **MCP: Open User Configuration** and add this entry under `servers`:
     "scale-one-lab-mcp": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+      "args": ["-y", "scaleonelabmcp@1.32.0"]
     }
   }
 }
@@ -284,7 +391,7 @@ Open Windsurf's MCP settings and add a stdio server using the same `mcpServers` 
   "mcpServers": {
     "scale-one-lab-mcp": {
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+      "args": ["-y", "scaleonelabmcp@1.32.0"]
     }
   }
 }
@@ -299,7 +406,7 @@ Merge this table into your local Codex `config.toml`:
 ```toml
 [mcp_servers.scale-one-lab-mcp]
 command = "npx"
-args = ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+args = ["-y", "scaleonelabmcp@1.32.0"]
 ```
 
 For a source checkout, use the `codex` output from `--print-client-config`, which invokes the current Node executable and `dist/index.js` by absolute path.
@@ -309,7 +416,7 @@ For a source checkout, use the `codex` output from `--print-client-config`, whic
 Add the server from the command line:
 
 ```bash
-claude mcp add scale-one-lab-mcp -- npx -y @scaleonelab/scale-one-lab-mcp@1.32.0
+claude mcp add scale-one-lab-mcp -- npx -y scaleonelabmcp@1.32.0
 ```
 
 For a source checkout, use the absolute-path entry from `--print-client-config claude` with `claude mcp add`.
@@ -488,7 +595,7 @@ Uninstall the connector first, then the package:
 ```bash
 scale-one-lab-mcp --uninstall-cep
 scale-one-lab-mcp --uninstall-after-effects-cep
-npm uninstall -g @scaleonelab/scale-one-lab-mcp
+npm uninstall -g scaleonelabmcp
 ```
 
 Remove the `scale-one-lab-mcp` entry from your MCP client configuration separately.

@@ -1,23 +1,46 @@
 import type { RelayEnv } from "./cf-types.js";
 
+// Edge copy of the `vom` pack in src/workflows/tool-packs.ts. The desktop
+// enforces the same list; tests/tool-list-selection.test.ts keeps them equal.
 export const VOM_TOOL_NAMES = [
+  "add_audio_transition_to_clip",
+  "add_caption_graphics",
   "add_markers_batch",
   "adjust_audio_levels",
   "analyze_loudness",
+  "apply_edit_plan",
+  "apply_extended_edit_plan",
+  "auto_reframe_sequence",
+  "capture_frame",
+  "check_caption_safe_zone",
+  "check_captions",
   "create_caption_track",
   "create_project_backup",
   "detect_silence",
   "export_sequence",
+  "get_caption_style_guidance",
+  "get_clip_transcript_uxp",
   "get_premiere_state",
   "get_sequence_structure",
+  "list_markers",
+  "manage_sequences_uxp",
   "manage_track_state_uxp",
   "multiple_undo",
+  "normalize_loudness_file",
   "plan_captions",
+  "plan_chapter_markers",
   "plan_filler_word_removal",
+  "preview_edit_plan",
+  "preview_extended_edit_plan",
+  "rank_short_form_candidates",
+  "read_sequence_captions",
+  "review_broll_placements",
   "ripple_remove_timeline_ranges",
   "save_project",
+  "set_clip_position",
   "transcribe_audio",
   "verify_premiere_connection",
+  "verify_timeline_postconditions",
 ] as const;
 
 export const VOM_RELAY_ALLOWLIST: ReadonlySet<string> = new Set(VOM_TOOL_NAMES);
@@ -53,17 +76,6 @@ export function constantTimeEqual(left: string, right: string): boolean {
     diff |= leftBytes[i] ^ rightBytes[i];
   }
   return diff === 0;
-}
-
-export function generatePairingCode(): string {
-  const buf = new Uint32Array(1);
-  // Rejection-sample from [0, 4_294_000_000) to avoid modulo bias over 1,000,000 values.
-  while (true) {
-    crypto.getRandomValues(buf);
-    if (buf[0] < 4_294_000_000) {
-      return String(buf[0] % 1_000_000).padStart(6, "0");
-    }
-  }
 }
 
 export function generateDeviceToken(): string {

@@ -163,7 +163,7 @@ try {
     cwd: installDir,
   });
 
-  const installedPackageRoot = join(installDir, "node_modules", "@scaleonelab", "scale-one-lab-mcp");
+  const installedPackageRoot = join(installDir, "node_modules", ...packageJson.name.split("/"));
   const installedCli = join(installedPackageRoot, "dist", "index.js");
   if (!existsSync(installedCli)) {
     throw new Error("isolated package installation did not contain the CLI entrypoint");

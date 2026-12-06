@@ -19,7 +19,7 @@ describe("Codex plugin package", () => {
     expect(plugin.skills).toBe("./skills/");
     expect(plugin.mcpServers).toBe("./.mcp.json");
     expect(mcp.mcpServers["premiere-pro"].args).toContain(
-      `@scaleonelab/scale-one-lab-mcp@${publishedVersion}`,
+      `scaleonelabmcp@${publishedVersion}`,
     );
   });
 
@@ -79,7 +79,7 @@ describe("Claude distributions", () => {
     expect(plugin.version).toBe(pkg.version);
     expect(plugin.mcpServers).toBe("./.mcp.json");
     expect(mcp.mcpServers["premiere-pro"].args).toContain(
-      `@scaleonelab/scale-one-lab-mcp@${publishedVersion}`,
+      `scaleonelabmcp@${publishedVersion}`,
     );
   });
 

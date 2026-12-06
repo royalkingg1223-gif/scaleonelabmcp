@@ -108,10 +108,10 @@ describe.each(["win32", "darwin"])("CEP agent launcher on %s", (platform) => {
     const home = platform === "win32" ? "C:\\Users\\u" : "/Users/u";
     const modules = platform === "win32" ? "C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules" : "/usr/local/lib/node_modules";
     files.set(platform === "win32" ? "C:\\Program Files\\nodejs\\node.exe" : "/usr/local/bin/node", "");
-    const entry = path.join(modules, "@scaleonelab", "scale-one-lab-mcp", "dist", "index.js");
+    const entry = path.join(modules, "scaleonelabmcp", "dist", "index.js");
     if (installed) {
       files.set(entry, "");
-      files.set(path.join(modules, "@scaleonelab", "scale-one-lab-mcp", "package.json"), JSON.stringify({ name: "@scaleonelab/scale-one-lab-mcp", ...installed }));
+      files.set(path.join(modules, "scaleonelabmcp", "package.json"), JSON.stringify({ name: "scaleonelabmcp", ...installed }));
     }
     const spawn = vi.fn(() => ({ pid: 42, exitCode: null, signalCode: null, kill: vi.fn(), on() {} }));
     const spawnSync = vi.fn((): { status: number } => ({ status: 0 }));
@@ -154,7 +154,7 @@ describe.each(["win32", "darwin"])("CEP agent launcher on %s", (platform) => {
     ["a different package", { name: "other", version: "9.9.9" }],
   ])("refuses %s instead of downloading one", (_label, installed) => {
     const { api, spawn } = launcher(installed);
-    expect(() => api.mcpLaunch("/private/bridge", "full")).toThrow("npm install -g @scaleonelab/scale-one-lab-mcp@9.9.9");
+    expect(() => api.mcpLaunch("/private/bridge", "full")).toThrow("npm install -g scaleonelabmcp@9.9.9");
     expect(spawn).not.toHaveBeenCalled();
   });
 

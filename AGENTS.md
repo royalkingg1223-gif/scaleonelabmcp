@@ -9,9 +9,9 @@ Adapter stubs (`CLAUDE.md`, `GEMINI.md`, `CONVENTIONS.md`, `.github/copilot-inst
 
 ## What this repository is
 
-Independent TypeScript [MCP](https://modelcontextprotocol.io) server that gives a compatible AI client structured control over supported **Adobe Premiere Pro** workflows. Display name: Scale One Lab MCP. npm package: `@scaleonelab/scale-one-lab-mcp`. MCP server name: `com.scaleonelab/premiere-pro`.
+Independent TypeScript [MCP](https://modelcontextprotocol.io) server that gives a compatible AI client structured control over supported **Adobe Premiere Pro** workflows. Display name: Scale One Lab MCP. npm package: `scaleonelabmcp`. MCP server name: `com.scaleonelab/premiere-pro`.
 
-It is not affiliated with Adobe. The only npm package published from this repo is `@scaleonelab/scale-one-lab-mcp`.
+It is not affiliated with Adobe. The only npm package published from this repo is `scaleonelabmcp`.
 
 Production path: local Node.js MCP server (stdio) talking to a **CEP** panel inside Premiere through private file-based IPC (`.jsx` command files and `.json` responses). **UXP** is a capability-aware preview backend for Premiere 25.6+ documented APIs. A failed UXP mutation must never be silently retried through CEP or the undocumented QE DOM.
 

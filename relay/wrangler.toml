@@ -1,13 +1,21 @@
-name = "scale-one-lab-pairing-relay"
+# Scale One Lab relay: gives Grok (and other cloud AI) a public HTTPS MCP URL
+# for a Premiere Pro PC that only dials OUT. One admin deploys it once per team.
+#
+# 1. npx wrangler deploy            -> prints https://scale-one-lab-relay.<you>.workers.dev
+# 2. Put that URL in RELAY_PUBLIC_URL below, then deploy again.
+# 3. Optional, recommended: npx wrangler secret put RELAY_ENROLL_KEY
+#    (a team invite key; editors pass it once with `connect --pair --key <key>`).
+name = "scale-one-lab-relay"
 main = "src/worker.ts"
 compatibility_date = "2026-09-01"
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
 [vars]
-RELAY_PROTOCOL_VERSION = "2026-07-28"
-TOKEN_TTL_SECONDS = "86400"
-PAIR_TTL_SECONDS = "600"
+# Must match the URL Grok calls, or every request gets 403.
+RELAY_PUBLIC_URL = "https://scale-one-lab-relay.YOUR-SUBDOMAIN.workers.dev"
+# Grok token lifetime: 90 days. Revoke any time with `scale-one-lab-mcp devices revoke`.
+TOKEN_TTL_SECONDS = "7776000"
 
 [[durable_objects.bindings]]
 name = "PAIRING_DIRECTORY"

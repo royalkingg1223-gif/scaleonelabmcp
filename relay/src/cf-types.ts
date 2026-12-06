@@ -34,6 +34,8 @@ export interface RelayEnv {
   RELAY_ALLOWED_HOSTS?: string;
   RELAY_ALLOWED_ORIGINS?: string;
   RELAY_PUBLIC_URL?: string;
+  /** Optional team invite key. When set, a PC must pass it to pair (`connect --pair --key`). */
+  RELAY_ENROLL_KEY?: string;
   TOKEN_TTL_SECONDS?: string;
   PAIR_TTL_SECONDS?: string;
   [key: string]: unknown;

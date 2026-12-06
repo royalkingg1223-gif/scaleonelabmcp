@@ -1,15 +1,16 @@
 {
-  "name": "@scaleonelab/premiere-pairing-relay",
-  "version": "0.1.0",
+  "name": "@scaleonelab/premiere-relay",
+  "version": "0.2.0",
   "private": true,
+  "description": "Cloudflare Worker that gives Grok (or any cloud AI) a public MCP URL for a Premiere Pro PC that only dials out.",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
     "test": "vitest run",
+    "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250925.0",
     "typescript": "^5.7.0",
     "vitest": "^4.0.0",
     "wrangler": "^4.0.0"

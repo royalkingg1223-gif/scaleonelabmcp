@@ -39,7 +39,7 @@ describe("canonical release metadata", () => {
       "plugins/premiere-pro/.mcp.json",
       "claude-plugins/premiere-pro/.mcp.json",
     ]) {
-      expect(read(path)).toContain(`@scaleonelab/scale-one-lab-mcp@${publishedVersion}`);
+      expect(read(path)).toContain(`scaleonelabmcp@${publishedVersion}`);
     }
 
     const cepManifest = read("cep-plugin/CSXS/manifest.xml");

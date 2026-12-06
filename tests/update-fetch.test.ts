@@ -48,7 +48,7 @@ describe("npm update registry checks", () => {
     });
 
     const { fetchLatestNpmVersion } = await import("../src/update.js");
-    await expect(fetchLatestNpmVersion("@scaleonelab/scale-one-lab-mcp")).resolves.toBe("1.14.5");
+    await expect(fetchLatestNpmVersion("scaleonelabmcp")).resolves.toBe("1.14.5");
     expect(received.setEncoding).toHaveBeenCalledWith("utf8");
     expect(pending.setTimeout).toHaveBeenCalledWith(10_000, expect.any(Function));
   });
@@ -62,7 +62,7 @@ describe("npm update registry checks", () => {
     });
 
     let update = await import("../src/update.js");
-    await expect(update.fetchLatestNpmVersion("@scaleonelab/scale-one-lab-mcp")).rejects.toThrow("HTTP 503");
+    await expect(update.fetchLatestNpmVersion("scaleonelabmcp")).rejects.toThrow("HTTP 503");
     expect(unavailable.resume).toHaveBeenCalledOnce();
 
     vi.resetModules();
@@ -77,7 +77,7 @@ describe("npm update registry checks", () => {
       return malformedRequest;
     });
     update = await import("../src/update.js");
-    await expect(update.fetchLatestNpmVersion("@scaleonelab/scale-one-lab-mcp")).rejects.toThrow("valid latest version");
+    await expect(update.fetchLatestNpmVersion("scaleonelabmcp")).rejects.toThrow("valid latest version");
   });
 
   it("times out and rejects unexpectedly large responses", async () => {
@@ -89,7 +89,7 @@ describe("npm update registry checks", () => {
     });
 
     let update = await import("../src/update.js");
-    const timeout = update.fetchLatestNpmVersion("@scaleonelab/scale-one-lab-mcp");
+    const timeout = update.fetchLatestNpmVersion("scaleonelabmcp");
     const timeoutHandler = timeoutRequest.setTimeout.mock.calls[0][1] as () => void;
     timeoutHandler();
     await expect(timeout).rejects.toThrow("timed out");
@@ -103,7 +103,7 @@ describe("npm update registry checks", () => {
       return oversizedRequest;
     });
     update = await import("../src/update.js");
-    await expect(update.fetchLatestNpmVersion("@scaleonelab/scale-one-lab-mcp")).rejects.toThrow("unexpectedly large");
+    await expect(update.fetchLatestNpmVersion("scaleonelabmcp")).rejects.toThrow("unexpectedly large");
     expect(oversizedRequest.destroy).toHaveBeenCalledOnce();
   });
 });

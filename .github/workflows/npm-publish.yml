@@ -61,8 +61,8 @@ jobs:
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          if npm view "@scaleonelab/scale-one-lab-mcp@${VERSION}" version >/dev/null 2>&1; then
-            echo "@scaleonelab/scale-one-lab-mcp@${VERSION} is already published."
+          if npm view "scaleonelabmcp@${VERSION}" version >/dev/null 2>&1; then
+            echo "scaleonelabmcp@${VERSION} is already published."
             exit 1
           fi
       - name: Publish to npm

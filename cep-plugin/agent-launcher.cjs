@@ -119,18 +119,18 @@
         : ["/usr/local/lib/node_modules", "/opt/homebrew/lib/node_modules"];
       var found = [];
       for (var i = 0; i < roots.length; i++) {
-        var packageDir = path.join(roots[i], "@scaleonelab", "scale-one-lab-mcp");
+        var packageDir = path.join(roots[i], "scaleonelabmcp");
         var entry = existing(path.join(packageDir, "dist", "index.js"));
         if (!entry) continue;
         var metadata = null;
         try { metadata = JSON.parse(fs.readFileSync(path.join(packageDir, "package.json"), "utf8")); } catch (e) {}
-        if (!metadata || metadata.name !== "@scaleonelab/scale-one-lab-mcp") continue;
+        if (!metadata || metadata.name !== "scaleonelabmcp") continue;
         if (metadata.version === options.version) return entry;
         found.push(String(metadata.version));
       }
       throw new Error("The chat needs scale-one-lab-mcp " + options.version + " installed, the same version as this panel" +
         (found.length ? " (found " + found.join(", ") + ")" : "") +
-        ". In a terminal, run: npm install -g @scaleonelab/scale-one-lab-mcp@" + options.version);
+        ". In a terminal, run: npm install -g scaleonelabmcp@" + options.version);
     }
 
     /** How the AI tools start the MCP server. Never falls back to a download. */

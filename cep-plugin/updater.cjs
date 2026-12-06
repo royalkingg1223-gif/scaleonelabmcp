@@ -8,8 +8,8 @@
   "use strict";
 
   var CURRENT_VERSION = "1.32.0";
-  var PACKAGE_NAME = "@scaleonelab/scale-one-lab-mcp";
-  var PACKAGE_REGISTRY_PATH = "@scaleonelab%2Fscale-one-lab-mcp";
+  var PACKAGE_NAME = "scaleonelabmcp";
+  var PACKAGE_REGISTRY_PATH = "scaleonelabmcp";
   var LATEST_PACKAGE_API = "https://registry.npmjs.org/" + PACKAGE_REGISTRY_PATH + "/latest";
   // The /latest endpoint serves only full JSON: it answers HTTP 406 to the abbreviated
   // "application/vnd.npm.install-v1+json" type that the full packument accepts.
@@ -127,7 +127,7 @@
       "  while (Get-Process -Name $premiereProcesses -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 2 }",
       "  Write-UpdateStatus 'updating'",
       "  $npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source",
-      "  & $npmCommand install --global '@scaleonelab/scale-one-lab-mcp@latest'",
+      "  & $npmCommand install --global 'scaleonelabmcp@latest'",
       "  if ($LASTEXITCODE -ne 0) { throw 'npm could not install the latest Scale One Lab MCP package.' }",
       "  & $cliPath --install-cep",
       "  if ($LASTEXITCODE -ne 0) { throw 'The refreshed Scale One Lab MCP package could not install its connector.' }",

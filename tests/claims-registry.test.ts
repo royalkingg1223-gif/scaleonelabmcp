@@ -27,7 +27,7 @@ const registry = readJson("docs/claims-registry.json") as {
 describe("product claims registry", () => {
   it("is a unique, versioned registry with explicit boundaries", () => {
     expect(registry.schemaVersion).toBe(1);
-    expect(registry.authoritativeReleaseMetadata).toContain("@scaleonelab/scale-one-lab-mcp");
+    expect(registry.authoritativeReleaseMetadata).toContain("scaleonelabmcp");
     expect(registry.authoritativeReleaseMetadata).toContain("public-product-manifest.json");
     expect(registry.authoritativeSourceMetadata).toBe("release-metadata.json");
     expect(registry.claims.map((claim) => claim.id)).toHaveLength(

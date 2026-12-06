@@ -7,6 +7,8 @@ export interface PairedDeviceRecord {
   relayUrl: string;
   agentSecret: string;
   tokenId?: string;
+  /** Bearer token pasted into Grok. Kept only in this owner-only file; never listed or logged. */
+  grokToken?: string;
   createdAt: string;
   expiresAt?: string;
   revokedAt?: string;
@@ -106,8 +108,9 @@ export function revokeLocalDevice(
   const store = loadDeviceStore(options);
   const index = store.devices.findIndex((item) => item.deviceId === deviceId);
   if (index < 0) return null;
+  const { grokToken: _droppedToken, ...rest } = store.devices[index];
   store.devices[index] = {
-    ...store.devices[index],
+    ...rest,
     revokedAt,
   };
   writeDeviceStore(store, options);

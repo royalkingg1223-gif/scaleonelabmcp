@@ -11,7 +11,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@scaleonelab/scale-one-lab-mcp",
+      "identifier": "scaleonelabmcp",
       "version": "1.32.0",
       "transport": {
         "type": "stdio"

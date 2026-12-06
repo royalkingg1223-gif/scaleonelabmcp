@@ -9,7 +9,7 @@
   "product": {
     "name": "Scale One Lab MCP",
     "mcpName": "com.scaleonelab/premiere-pro",
-    "npmPackage": "@scaleonelab/scale-one-lab-mcp",
+    "npmPackage": "scaleonelabmcp",
     "version": "1.32.0",
     "repository": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
     "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",

@@ -1,4 +1,4 @@
-import { UNSAFE_SCRIPT_TOOLS, VOM_RELAY_ALLOWLIST, VOM_TOOL_NAMES } from "./security.js";
+import { UNSAFE_SCRIPT_TOOLS, VOM_RELAY_ALLOWLIST } from "./security.js";
 
 export interface JsonRpcRequest {
   jsonrpc: string;
@@ -7,42 +7,23 @@ export interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-const TOOL_DESCRIPTIONS: Record<string, { description: string; readOnly?: boolean }> = {
-  add_markers_batch: { description: "Add one or more timeline markers to a sequence." },
-  adjust_audio_levels: { description: "Adjust audio clip volume levels on the sequence." },
-  analyze_loudness: { description: "Analyze sequence loudness levels (LUFS / true peak).", readOnly: true },
-  create_caption_track: { description: "Create a caption track from an approved caption plan or SRT/VTT." },
-  create_project_backup: { description: "Create a safety project backup before compound edits." },
-  detect_silence: { description: "Detect silent regions in media or the active sequence.", readOnly: true },
-  export_sequence: { description: "Export the active or named sequence to a destination path." },
-  get_premiere_state: { description: "Read active Premiere project, sequences, tracks, and clip state.", readOnly: true },
-  get_sequence_structure: { description: "Read timeline structure, tracks, and clips of a sequence.", readOnly: true },
-  manage_track_state_uxp: { description: "Inspect or mute/unmute tracks through documented UXP APIs." },
-  multiple_undo: { description: "Step back verified undo levels safely." },
-  plan_captions: { description: "Plan captions to safety standards before creating caption tracks.", readOnly: true },
-  plan_filler_word_removal: { description: "Plan filler-word removals from verbatim transcript timestamps.", readOnly: true },
-  ripple_remove_timeline_ranges: { description: "Ripple-remove validated timeline time ranges." },
-  save_project: { description: "Save the active Premiere project." },
-  transcribe_audio: { description: "Transcribe media or sequence audio with confirmation gates." },
-  verify_premiere_connection: { description: "Verify desktop Premiere Pro bridge responsiveness.", readOnly: true },
-};
+export const RELAY_SERVER_INFO = { name: "scale-one-lab-premiere-relay", version: "0.2.0" } as const;
 
-const DETERMINISTIC_VOM_TOOLS = [...VOM_TOOL_NAMES].sort().map((name) => ({
-  name,
-  description: TOOL_DESCRIPTIONS[name]?.description ?? name,
-  inputSchema: {
-    $schema: "https://json-schema.org/draft-2020-12/schema",
-    type: "object",
-    additionalProperties: true,
-    properties: {
-      idempotency_key: { type: "string", description: "Optional idempotency key for safe retries." },
-    },
-  },
-  annotations: {
-    title: name,
-    readOnlyHint: Boolean(TOOL_DESCRIPTIONS[name]?.readOnly),
-  },
-}));
+/** MCP protocol revisions this relay can answer. The newest is the default. */
+export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+
+/**
+ * Sent in the MCP initialize result. Clients such as Grok may add it to the
+ * model's context, so it carries the few rules that keep remote edits safe.
+ */
+export const RELAY_INSTRUCTIONS = [
+  "You control Adobe Premiere Pro on the user's own editing PC through Scale One Lab MCP.",
+  "Always start with verify_premiere_connection, then get_premiere_state.",
+  "Preview first: read state and show the user the planned cuts, captions or levels before any change.",
+  "Before a multi-step edit, call create_project_backup. Wait for the user's OK before applying.",
+  "After every edit, read the timeline back and report the result as verified, committed_unverified or failed.",
+  "If a tool says the PC is offline, ask the user to open Premiere and run 'scale-one-lab-mcp connect'.",
+].join(" ");
 
 export function jsonRpcOk(id: string | number | null | undefined, result: unknown): Response {
   return new Response(
@@ -63,52 +44,31 @@ export function jsonRpcError(
   );
 }
 
+function negotiateProtocolVersion(requested: unknown): string {
+  return typeof requested === "string"
+    && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+    ? requested
+    : SUPPORTED_PROTOCOL_VERSIONS[0];
+}
+
+/** Answers the MCP methods that never need the desktop. Returns null for the rest. */
 export function handleStaticRelayRpc(req: JsonRpcRequest): Response | null {
-  if (req.method === "server/discover") {
-    return jsonRpcOk(req.id, {
-      resultType: "complete",
-      protocolRevision: "2026-07-28",
-      serverInfo: {
-        name: "scale-one-lab-pairing-relay",
-        version: "0.1.0",
-      },
-      capabilities: {
-        tools: { listChanged: false },
-        extensions: {
-          "com.scaleonelab/premiere-pro": {
-            protocolRevision: "2026-07-28",
-            transport: "pairing-relay",
-            allowlist: "vom",
-          },
-        },
-      },
-    });
+  // JSON-RPC notifications (no id) get 202 Accepted with no body, per Streamable HTTP.
+  if (typeof req.method === "string" && req.method.startsWith("notifications/")) {
+    return new Response(null, { status: 202 });
   }
 
   if (req.method === "initialize") {
     return jsonRpcOk(req.id, {
-      protocolVersion: "2025-11-25",
-      serverInfo: {
-        name: "scale-one-lab-pairing-relay",
-        version: "0.1.0",
-      },
-      capabilities: {
-        tools: { listChanged: false },
-      },
+      protocolVersion: negotiateProtocolVersion(req.params?.protocolVersion),
+      serverInfo: RELAY_SERVER_INFO,
+      capabilities: { tools: { listChanged: false } },
+      instructions: RELAY_INSTRUCTIONS,
     });
   }
 
-  if (req.method === "notifications/initialized") {
-    return jsonRpcOk(req.id, { ok: true });
-  }
-
-  if (req.method === "tools/list") {
-    return jsonRpcOk(req.id, {
-      resultType: "complete",
-      cacheScope: "private",
-      ttlMs: 30_000,
-      tools: DETERMINISTIC_VOM_TOOLS,
-    });
+  if (req.method === "ping") {
+    return jsonRpcOk(req.id, {});
   }
 
   return null;

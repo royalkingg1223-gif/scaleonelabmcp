@@ -261,7 +261,7 @@ describe("stdio CLI entry point", () => {
     await expect(loaded.promise).rejects.toThrow("EXIT:0");
     expect(mocks.execFileSync).toHaveBeenCalledWith(
       expect.any(String),
-      expect.arrayContaining(["install", "--global", "@scaleonelab/scale-one-lab-mcp@latest"]),
+      expect.arrayContaining(["install", "--global", "scaleonelabmcp@latest"]),
       expect.objectContaining({ stdio: "inherit" }),
     );
     expect(mocks.execFileSync).toHaveBeenCalledWith(

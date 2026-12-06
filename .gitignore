@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Cloudflare wrangler local dev state
+.wrangler/
+
 # Build output
 dist/
 build/

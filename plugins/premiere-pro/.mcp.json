@@ -4,7 +4,7 @@
       "title": "Scale One Lab MCP",
       "description": "Inspect and edit a local Adobe Premiere Pro project through the Scale One Lab MCP bridge.",
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"]
+      "args": ["-y", "scaleonelabmcp@1.32.0"]
     }
   }
 }

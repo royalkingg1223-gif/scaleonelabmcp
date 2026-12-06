@@ -140,7 +140,7 @@ function getPerUserGlobalInstall() {
     if (typeof appData !== "string" || !appData.trim()) return null;
     var npmDirectory = path.resolve(appData, "npm");
     var commandPath = path.resolve(npmDirectory, "scale-one-lab-mcp.cmd");
-    var packagePath = path.resolve(npmDirectory, "node_modules", "@scaleonelab", "scale-one-lab-mcp", "package.json");
+    var packagePath = path.resolve(npmDirectory, "node_modules", "scaleonelabmcp", "package.json");
     var relative = path.relative(npmDirectory, commandPath);
     var packageRelative = path.relative(npmDirectory, packagePath);
     if (

@@ -42,9 +42,9 @@ const distributions = [
 function launchPin(dir: string): string {
   const mcp = readJson(`${dir}/.mcp.json`);
   const args: string[] = mcp.mcpServers["premiere-pro"].args;
-  const specs = args.filter((arg) => arg.startsWith("@scaleonelab/scale-one-lab-mcp@"));
+  const specs = args.filter((arg) => arg.startsWith("scaleonelabmcp@"));
   expect(specs, `${dir}/.mcp.json must pin exactly one scale-one-lab-mcp version`).toHaveLength(1);
-  const version = specs[0].slice("@scaleonelab/scale-one-lab-mcp@".length);
+  const version = specs[0].slice("scaleonelabmcp@".length);
   expect(version, `${dir}/.mcp.json must pin an exact SemVer`).toMatch(/^\d+\.\d+\.\d+$/);
   return version;
 }
@@ -87,7 +87,7 @@ describe.each(distributions)("$name plugin launch pin", ({ dir }) => {
     const missing = taught.filter((name) => !known.has(name));
     expect(
       missing,
-      `${dir}/skills/edit-premiere-project/SKILL.md teaches tools that @scaleonelab/scale-one-lab-mcp@${readPublishedVersion()} does not ship`,
+      `${dir}/skills/edit-premiere-project/SKILL.md teaches tools that scaleonelabmcp@${readPublishedVersion()} does not ship`,
     ).toEqual([]);
   });
 

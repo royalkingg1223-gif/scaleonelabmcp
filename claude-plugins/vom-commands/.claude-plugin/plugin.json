@@ -3,7 +3,7 @@
   "name": "vom-commands",
   "displayName": "Scale One Lab VOM Commands",
   "version": "1.32.0",
-  "description": "One-shot Video Ops Manager (VOM) workflows and scoped MCP tools for Premiere Pro, DaVinci Resolve, and CapCut.",
+  "description": "One-shot Video Ops Manager (VOM) workflows and scoped MCP tools for Adobe Premiere Pro (DaVinci Resolve and CapCut adapters are early and not yet live-tested).",
   "author": {
     "name": "Scale One Lab",
     "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp"

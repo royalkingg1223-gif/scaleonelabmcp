@@ -578,11 +578,10 @@ export interface ServerToolPipeline {
   ) => Promise<CallToolResult>;
 }
 
-function buildListedToolSchema(name: string, tool: ToolDef, compactGuards: boolean) {
+function listedToolJsonSchema(name: string, tool: ToolDef, compactGuards: boolean): Record<string, unknown> {
   const acceptsIdempotencyKey = toolMayChangeState(name);
   const advertisesGuards = name !== SESSION_GUARD_TOOL_NAME && !compactGuards;
-  const acceptsGuardsUnlisted = name !== SESSION_GUARD_TOOL_NAME && compactGuards;
-  const listedSchema = {
+  return {
     ...tool.parameters,
     properties: {
       ...(tool.parameters as { properties?: Record<string, unknown> }).properties,
@@ -593,6 +592,11 @@ function buildListedToolSchema(name: string, tool: ToolDef, compactGuards: boole
       } : {}),
     },
   };
+}
+
+function buildListedToolSchema(name: string, tool: ToolDef, compactGuards: boolean) {
+  const acceptsGuardsUnlisted = name !== SESSION_GUARD_TOOL_NAME && compactGuards;
+  const listedSchema = listedToolJsonSchema(name, tool, compactGuards);
   return acceptsGuardsUnlisted
     ? withUnlistedGuardArguments(jsonSchemaToInputSchema(listedSchema))
     : jsonSchemaToInputSchema(listedSchema);
@@ -828,6 +832,36 @@ export function createToolExecutionPipeline(
   };
 
   return { capabilities, toolPacks, schemaProfile, toolModules, invokeRegistered, invokeTool };
+}
+
+export interface ListedPipelineTool {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: ToolAnnotations;
+}
+
+/**
+ * Plain-JSON MCP tool listing for a pipeline: the same permitted, pack-selected
+ * tools and schemas the stdio server registers. Used by the remote relay agent.
+ */
+export function listPipelineTools(pipeline: ServerToolPipeline): ListedPipelineTool[] {
+  const listed: ListedPipelineTool[] = [];
+  for (const [name, tool] of Object.entries(pipeline.toolModules)) {
+    if (name === SESSION_GUARD_TOOL_NAME) continue;
+    if (!isToolPermitted(name, pipeline.capabilities)) continue;
+    if (!isToolInSelectedPacks(name, pipeline.toolPacks)) continue;
+    const annotations = annotationsForTool(name, tool.annotations);
+    listed.push({
+      name,
+      title: annotations.title,
+      description: tool.description,
+      inputSchema: listedToolJsonSchema(name, tool, pipeline.schemaProfile.compactGuards),
+      annotations,
+    });
+  }
+  return listed.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function createServer(

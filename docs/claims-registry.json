@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "lastReviewed": "2026-09-04",
   "purpose": "Canonical governance record for product and release claims. It distinguishes release-metadata facts, positioning, external research, unvalidated hypotheses, and prohibited claims.",
-  "authoritativeReleaseMetadata": "Published npm package @scaleonelab/scale-one-lab-mcp (public-product-manifest.json in the tarball). The source checkout is the development authority; published facts require the npm tarball.",
+  "authoritativeReleaseMetadata": "Published npm package scaleonelabmcp (public-product-manifest.json in the tarball). The source checkout is the development authority; published facts require the npm tarball.",
   "authoritativeSourceMetadata": "release-metadata.json",
   "claims": [
     {

@@ -3,7 +3,7 @@
   "status": "not_run",
   "sourceCommit": "<40-character git SHA>",
   "package": {
-    "name": "@scaleonelab/scale-one-lab-mcp",
+    "name": "scaleonelabmcp",
     "version": "<version>",
     "connectorBuild": "<fixture-only hash or version>"
   },

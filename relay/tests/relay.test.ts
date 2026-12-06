@@ -4,6 +4,9 @@ import { DeviceBridgeDO, PairingDirectoryDO } from "../src/relay-do.js";
 import { VOM_RELAY_ALLOWLIST } from "../src/security.js";
 import type { RelayEnv, RelayStorage, RelayWebSocket } from "../src/cf-types.js";
 
+const HOST = "relay.scaleonelab.test";
+const MCP_URL = `https://${HOST}/mcp`;
+
 class MemoryStorage implements RelayStorage {
   private readonly store = new Map<string, unknown>();
 
@@ -23,9 +26,7 @@ class MemoryStorage implements RelayStorage {
     const out = new Map<string, T>();
     const prefix = options?.prefix ?? "";
     for (const [key, value] of this.store.entries()) {
-      if (!prefix || key.startsWith(prefix)) {
-        out.set(key, value as T);
-      }
+      if (!prefix || key.startsWith(prefix)) out.set(key, value as T);
     }
     return out;
   }
@@ -79,9 +80,7 @@ class MockSocket implements RelayWebSocket {
   }
 
   emit(event: string, payload: unknown): void {
-    for (const listener of this.listeners.get(event) ?? []) {
-      listener(payload);
-    }
+    for (const listener of this.listeners.get(event) ?? []) listener(payload);
   }
 }
 
@@ -93,10 +92,50 @@ function createSocketPair(): { client: MockSocket; server: MockSocket } {
   return { client, server };
 }
 
+function waitForMessage(socket: MockSocket, type: string): Promise<any> {
+  return new Promise((resolve) => {
+    const handler = (ev: { data: string }) => {
+      const parsed = JSON.parse(ev.data);
+      if (parsed.type === type) {
+        socket.removeEventListener("message", handler);
+        resolve(parsed);
+      }
+    };
+    socket.addEventListener("message", handler);
+  });
+}
+
+function mcpRequest(token: string | null, body: unknown, extraHeaders: Record<string, string> = {}): Request {
+  return new Request(MCP_URL, {
+    method: "POST",
+    headers: {
+      Host: HOST,
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...extraHeaders,
+    },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+function agentWsRequest(deviceId: string, opts: { secret?: string; pair?: boolean; extra?: Record<string, string> } = {}): Request {
+  const url = new URL(`https://${HOST}/agent/ws`);
+  url.searchParams.set("deviceId", deviceId);
+  if (opts.pair) url.searchParams.set("mode", "pair");
+  return new Request(url, {
+    headers: {
+      Host: HOST,
+      Upgrade: "websocket",
+      ...(opts.secret ? { "x-agent-secret": opts.secret } : {}),
+      ...opts.extra,
+    },
+  });
+}
+
 function createHarness(envOverrides: Partial<RelayEnv> = {}) {
   const directoryStorage = new MemoryStorage();
-  const bridgeStorages = new Map<string, MemoryStorage>();
   const bridgeInstances = new Map<string, DeviceBridgeDO>();
+  const forwardedToBridge: Request[] = [];
   let env!: RelayEnv;
   const directoryDO = new PairingDirectoryDO({ storage: directoryStorage }, () => env);
 
@@ -114,57 +153,76 @@ function createHarness(envOverrides: Partial<RelayEnv> = {}) {
         const key = String(id);
         let instance = bridgeInstances.get(key);
         if (!instance) {
-          const storage = new MemoryStorage();
-          bridgeStorages.set(key, storage);
-          instance = new DeviceBridgeDO({ storage }, () => env);
+          instance = new DeviceBridgeDO({ storage: new MemoryStorage() }, () => env);
           bridgeInstances.set(key, instance);
         }
         return {
-          fetch: (input: Request | string, init?: RequestInit) =>
-            instance!.fetch(typeof input === "string" ? new Request(input, init) : input),
+          fetch: (input: Request | string, init?: RequestInit) => {
+            const req = typeof input === "string" ? new Request(input, init) : input;
+            forwardedToBridge.push(req);
+            return instance!.fetch(req);
+          },
         };
       },
     },
-    RELAY_PUBLIC_URL: "https://relay.scaleonelab.test",
+    RELAY_PUBLIC_URL: `https://${HOST}`,
     ...envOverrides,
   };
 
-  async function pairAndConnectAgent(deviceId = "dev-win-01", agentSecret = "agent-secret-0123456789") {
-    const pair = createSocketPair();
-    pair.server.accept();
-    const bridgeStub = env.DEVICE_BRIDGE.get(env.DEVICE_BRIDGE.idFromName(deviceId));
-    const bridgeDo = bridgeInstances.get(deviceId)!;
-    bridgeDo.attachSocket(pair.server, { deviceId, agentSecret });
-
-    // Start pairing
-    pair.client.send(JSON.stringify({ type: "pair_init", deviceId, agentSecret }));
-    const codeMsg = await new Promise<any>((resolve) => {
-      const handler = (ev: { data: string }) => {
-        const parsed = JSON.parse(ev.data);
-        if (parsed.type === "pairing_code") {
-          pair.client.removeEventListener("message", handler);
-          resolve(parsed);
-        }
-      };
-      pair.client.addEventListener("message", handler);
-    });
-
-    const claimRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/pair/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Host: "relay.scaleonelab.test" },
-        body: JSON.stringify({ code: codeMsg.code }),
-      }),
-      env,
-    );
-    const claimed = await claimRes.json() as { deviceId: string; token: string; expiresAt: string; mcpUrl: string };
-    return { pair, code: codeMsg.code as string, claimed, bridgeStub, bridgeDo };
+  function bridge(deviceId: string): DeviceBridgeDO {
+    env.DEVICE_BRIDGE.get(deviceId);
+    return bridgeInstances.get(deviceId)!;
   }
 
-  return { env, directoryStorage, bridgeStorages, bridgeInstances, directoryDO, pairAndConnectAgent };
+  /** Simulates `scale-one-lab-mcp connect --pair`: a new device enrolls over its socket. */
+  async function enrollAgent(
+    deviceId = "dev-win01abcdef",
+    agentSecret = "agent-secret-0123456789abcdef0123456789",
+    enrollKey?: string,
+  ) {
+    const pair = createSocketPair();
+    pair.server.accept();
+    bridge(deviceId).attachSocket(pair.server, { deviceId, enrolling: true });
+    const reply = Promise.race([waitForMessage(pair.client, "paired"), waitForMessage(pair.client, "pair_error")]);
+    pair.client.send(JSON.stringify({ type: "pair_init", agentSecret, ...(enrollKey ? { enrollKey } : {}) }));
+    const message = await reply;
+    return { pair, message, token: message.token as string, deviceId, agentSecret };
+  }
+
+  /** Makes the mock desktop answer tools/list and tools/call like the real CLI. */
+  function answerLikeDesktop(client: MockSocket) {
+    const state = { calls: 0, replyToCalls: true, replyToPings: true };
+    client.addEventListener("message", (ev: { data: string }) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "ping" && state.replyToPings) client.send(JSON.stringify({ type: "pong", ts: msg.ts }));
+      if (msg.type === "list_tools") {
+        client.send(JSON.stringify({
+          type: "tools_list",
+          requestId: msg.requestId,
+          rpcId: msg.rpcId,
+          tools: [
+            { name: "get_premiere_state", description: "Read state", inputSchema: { type: "object", properties: { verbose: { type: "boolean" } } } },
+            { name: "execute_extendscript", description: "should never be listed", inputSchema: { type: "object" } },
+          ],
+        }));
+      }
+      if (msg.type === "rpc_request" && state.replyToCalls) {
+        state.calls++;
+        client.send(JSON.stringify({
+          type: "rpc_response",
+          requestId: msg.requestId,
+          rpcId: msg.rpcId,
+          result: { structuredContent: { ok: true, tool: msg.tool, count: state.calls }, content: [{ type: "text", text: `ok:${state.calls}` }] },
+        }));
+      }
+    });
+    return state;
+  }
+
+  return { env, directoryStorage, forwardedToBridge, bridge, enrollAgent, answerLikeDesktop };
 }
 
-describe("Cloudflare pairing relay Worker + DO", () => {
+describe("Cloudflare relay Worker + Durable Objects", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-06T12:00:00.000Z"));
@@ -174,336 +232,204 @@ describe("Cloudflare pairing relay Worker + DO", () => {
     vi.useRealTimers();
   });
 
-  it("pairs with a 6-digit code, hashes code/token at rest, and locks out after 5 wrong guesses", async () => {
+  it("enrolls a new PC over its socket, returns a Grok token once, and stores only hashes", async () => {
     const harness = createHarness();
-    const pair = createSocketPair();
-    pair.server.accept();
-    const res = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/pair/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Host: "relay.scaleonelab.test" },
-        body: JSON.stringify({ deviceId: "dev-lock", agentSecret: "secret-agent-value-123456" }),
-      }),
-      harness.env,
-    );
-    expect(res.status).toBe(200);
-    const { code } = await res.json() as { code: string };
-    expect(code).toMatch(/^\d{6}$/);
-
-    // Code must not be stored in plaintext
-    expect(harness.directoryStorage.rawValues()).not.toContain(code);
-
-    const wrongCode = code === "000000" ? "000001" : "000000";
-    for (let i = 0; i < 5; i++) {
-      const badRes = await worker.fetch(
-        new Request("https://relay.scaleonelab.test/pair/claim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Host: "relay.scaleonelab.test" },
-          body: JSON.stringify({ code: wrongCode }),
-        }),
-        harness.env,
-      );
-      expect(badRes.status).toBe(401);
-    }
-
-    // Even the real code must now be invalidated/locked
-    const lockedRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/pair/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Host: "relay.scaleonelab.test" },
-        body: JSON.stringify({ code }),
-      }),
-      harness.env,
-    );
-    expect(lockedRes.status).toBe(401);
+    const { message, token, agentSecret } = await harness.enrollAgent();
+    expect(message.type).toBe("paired");
+    expect(token).toMatch(/^slm_dev_/);
+    expect(new Date(message.expiresAt).getTime() - Date.now()).toBe(90 * 24 * 60 * 60 * 1000);
+    expect(harness.directoryStorage.rawValues()).not.toContain(token);
+    expect(harness.directoryStorage.rawValues()).not.toContain(agentSecret);
   });
 
-  it("enforces Host/Origin allow-list, auth, size limits, and rate limits", async () => {
+  it("refuses to re-enroll an existing device id (no takeover)", async () => {
     const harness = createHarness();
-    const { claimed } = await harness.pairAndConnectAgent();
-    expect(harness.directoryStorage.rawValues()).not.toContain(claimed.token);
+    await harness.enrollAgent("dev-victim1234");
+    const attacker = await harness.enrollAgent("dev-victim1234", "attacker-secret-0123456789abcdef0123");
+    expect(attacker.message.type).toBe("pair_error");
 
-    const badHost = await worker.fetch(
-      new Request("https://evil.rebind.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "evil.rebind.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" }),
-      }),
-      harness.env,
-    );
+    // At the edge, pair mode for a registered device is refused before any socket swap.
+    const res = await worker.fetch(agentWsRequest("dev-victim1234", { pair: true }), harness.env);
+    expect(res.status).toBe(409);
+  });
+
+  it("requires the team enroll key when the relay sets one", async () => {
+    const harness = createHarness({ RELAY_ENROLL_KEY: "team-key-123" });
+    const noKey = await harness.enrollAgent("dev-nokey12345");
+    expect(noKey.message.type).toBe("pair_error");
+    const withKey = await harness.enrollAgent("dev-withkey1234", undefined, "team-key-123");
+    expect(withKey.message.type).toBe("paired");
+  });
+
+  it("gates the agent socket: secret header for reconnects, no spoofed enrolling header", async () => {
+    const harness = createHarness();
+    const { deviceId, agentSecret } = await harness.enrollAgent();
+
+    expect((await worker.fetch(agentWsRequest(deviceId), harness.env)).status).toBe(401);
+    expect((await worker.fetch(agentWsRequest(deviceId, { secret: "wrong-secret" }), harness.env)).status).toBe(401);
+    expect((await worker.fetch(agentWsRequest("not-a-device"), harness.env)).status).toBe(400);
+
+    harness.forwardedToBridge.length = 0;
+    await worker.fetch(agentWsRequest(deviceId, { secret: agentSecret, extra: { "x-relay-enrolling": "1" } }), harness.env);
+    const forwarded = harness.forwardedToBridge.at(-1)!;
+    expect(new URL(forwarded.url).pathname).toBe("/agent/ws");
+    expect(forwarded.headers.get("x-relay-enrolling")).toBeNull();
+  });
+
+  it("enforces Host/Origin allow-list, bearer auth, and body size", async () => {
+    const harness = createHarness();
+    const { token } = await harness.enrollAgent();
+
+    const badHost = await worker.fetch(new Request("https://evil.rebind.test/mcp", {
+      method: "POST",
+      headers: { Host: "evil.rebind.test", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+    }), harness.env);
     expect(badHost.status).toBe(403);
 
     const badOrigin = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Origin: "https://attacker.example",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" }),
-      }),
+      mcpRequest(token, { jsonrpc: "2.0", id: 1, method: "initialize" }, { Origin: "https://attacker.example" }),
       harness.env,
     );
     expect(badOrigin.status).toBe(403);
 
-    const unauth = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: { Host: "relay.scaleonelab.test", "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-      }),
-      harness.env,
-    );
+    const unauth = await worker.fetch(mcpRequest(null, { jsonrpc: "2.0", id: 1, method: "tools/list" }), harness.env);
     expect(unauth.status).toBe(401);
+    expect(unauth.headers.get("www-authenticate")).toBe("Bearer");
 
-    const oversized = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: "x".repeat(200_000),
-      }),
-      harness.env,
-    );
+    const oversized = await worker.fetch(mcpRequest(token, "x".repeat(200_000)), harness.env);
     expect(oversized.status).toBe(413);
   });
 
-  it("serves server/discover + deterministic VOM tools/list and blocks non-VOM/unsafe tools", async () => {
+  it("speaks Streamable HTTP the way Grok expects", async () => {
     const harness = createHarness();
-    const { claimed, pair } = await harness.pairAndConnectAgent();
+    const { token } = await harness.enrollAgent();
 
-    const discoverRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" }),
-      }),
-      harness.env,
-    );
-    expect(discoverRes.status).toBe(200);
-    const discoverJson = await discoverRes.json() as any;
-    expect(discoverJson.result.protocolRevision).toBe("2026-07-28");
+    const init = await worker.fetch(mcpRequest(token, {
+      jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {} },
+    }), harness.env);
+    const initJson = await init.json() as any;
+    expect(initJson.result.protocolVersion).toBe("2025-03-26");
+    expect(initJson.result.capabilities.tools).toBeDefined();
+    expect(initJson.result.instructions).toContain("verify_premiere_connection");
 
-    const listRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
-      }),
-      harness.env,
-    );
-    const listJson = await listRes.json() as any;
-    expect(listJson.result.cacheScope).toBe("private");
-    expect(listJson.result.ttlMs).toBe(30000);
-    const listedNames = listJson.result.tools.map((tool: { name: string }) => tool.name);
-    expect(listedNames).toEqual([...VOM_RELAY_ALLOWLIST].sort());
-    expect(listedNames).not.toContain("execute_extendscript");
-    expect(listedNames).not.toContain("send_raw_script");
-    expect(listedNames).not.toContain("evaluate_expression");
+    const unknownVersion = await (await worker.fetch(mcpRequest(token, {
+      jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "1999-01-01" },
+    }), harness.env)).json() as any;
+    expect(unknownVersion.result.protocolVersion).toBe("2025-11-25");
 
-    // Unsafe tool call rejected at edge without touching WebSocket
-    const sentBefore = pair.server.sent.length;
-    const unsafeRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 3,
-          method: "tools/call",
-          params: { name: "execute_extendscript", arguments: { script: "alert(1)" } },
-        }),
-      }),
-      harness.env,
-    );
-    expect(unsafeRes.status).toBe(200);
-    const unsafeBody = await unsafeRes.json() as any;
-    expect(unsafeBody.error.code).toBe(-32601);
-    expect(pair.server.sent.length).toBe(sentBefore);
+    const notification = await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", method: "notifications/initialized" }), harness.env);
+    expect(notification.status).toBe(202);
+    expect(await notification.text()).toBe("");
+
+    const getMcp = await worker.fetch(new Request(MCP_URL, { method: "GET", headers: { Host: HOST, Authorization: `Bearer ${token}` } }), harness.env);
+    expect(getMcp.status).toBe(405);
   });
 
-  it("bridges tools/call over WebSocket, caches idempotent replies for 60s, times out at 30s, and checks 15s/5s heartbeat", async () => {
+  it("lists the desktop's real tool schemas, filtered to the VOM allowlist", async () => {
     const harness = createHarness();
-    const { claimed, pair } = await harness.pairAndConnectAgent();
+    const { token, pair } = await harness.enrollAgent();
+    harness.answerLikeDesktop(pair.client);
 
-    let agentCallCount = 0;
-    let replyToCalls = true;
-    let replyToPings = true;
-    pair.client.addEventListener("message", (ev: { data: string }) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.type === "ping" && replyToPings) {
-        pair.client.send(JSON.stringify({ type: "pong", ts: msg.ts }));
-      }
-      if (msg.type === "rpc_request" && replyToCalls) {
-        agentCallCount++;
-        pair.client.send(JSON.stringify({
-          type: "rpc_response",
-          requestId: msg.requestId,
-          result: {
-            resultType: "complete",
-            structuredContent: { ok: true, tool: msg.tool, count: agentCallCount },
-            content: [{ type: "text", text: `ok:${agentCallCount}` }],
-          },
-        }));
-      }
-    });
+    const list = await (await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", id: 5, method: "tools/list" }), harness.env)).json() as any;
+    expect(list.id).toBe(5);
+    const names = list.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toEqual(["get_premiere_state"]);
+    expect(list.result.tools[0].inputSchema.properties.verbose.type).toBe("boolean");
+  });
 
-    // First call
-    const req1 = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": "req-abc",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 10,
-          method: "tools/call",
-          params: { name: "get_premiere_state", arguments: {} },
-        }),
-      }),
-      harness.env,
-    );
-    const body1 = await req1.json() as any;
-    expect(body1.result.structuredContent.count).toBe(1);
-    expect(agentCallCount).toBe(1);
+  it("says the PC is offline instead of hanging when no desktop is connected", async () => {
+    const harness = createHarness();
+    const { token, pair } = await harness.enrollAgent();
+    pair.client.close(1000, "user closed");
 
-    // Retry within 60s hits idempotency cache (agentCallCount stays 1)
+    const list = await (await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", id: 6, method: "tools/list" }), harness.env)).json() as any;
+    expect(list.error.message).toContain("offline");
+    const call = await (await worker.fetch(mcpRequest(token, {
+      jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "get_premiere_state", arguments: {} },
+    }), harness.env)).json() as any;
+    expect(call.error.message).toContain("offline");
+  });
+
+  it("blocks non-VOM and raw-script tools at the edge without touching the socket", async () => {
+    const harness = createHarness();
+    const { token, pair } = await harness.enrollAgent();
+    const sentBefore = pair.server.sent.length;
+    for (const name of ["execute_extendscript", "send_raw_script", "evaluate_expression", "delete_project_items"]) {
+      const res = await (await worker.fetch(mcpRequest(token, {
+        jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: {} },
+      }), harness.env)).json() as any;
+      expect(res.error.code).toBe(-32601);
+    }
+    expect(pair.server.sent.length).toBe(sentBefore);
+    expect(VOM_RELAY_ALLOWLIST.has("execute_extendscript")).toBe(false);
+  });
+
+  it("forwards tools/call, replays only explicit Idempotency-Keys, times out at 30 s, and drops dead sockets", async () => {
+    const harness = createHarness();
+    const { token, pair } = await harness.enrollAgent();
+    const desktop = harness.answerLikeDesktop(pair.client);
+    const call = (id: number, headers: Record<string, string> = {}) => worker.fetch(mcpRequest(token, {
+      jsonrpc: "2.0", id, method: "tools/call", params: { name: "get_premiere_state", arguments: {} },
+    }, headers), harness.env);
+
+    // Same JSON-RPC id twice without a key: both run (ids repeat across Grok sessions).
+    expect(((await (await call(1)).json()) as any).result.structuredContent.count).toBe(1);
+    expect(((await (await call(1)).json()) as any).result.structuredContent.count).toBe(2);
+
+    // Explicit key: retry within 60 s replays, after 60 s runs again.
+    expect(((await (await call(10, { "Idempotency-Key": "k1" })).json()) as any).result.structuredContent.count).toBe(3);
     await vi.advanceTimersByTimeAsync(10_000);
-    const req2 = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": "req-abc",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 11,
-          method: "tools/call",
-          params: { name: "get_premiere_state", arguments: {} },
-        }),
-      }),
-      harness.env,
-    );
-    const body2 = await req2.json() as any;
-    expect(body2.result.structuredContent.count).toBe(1);
-    expect(agentCallCount).toBe(1);
-
-    // After 61s, cache expires cleanly
+    expect(((await (await call(11, { "Idempotency-Key": "k1" })).json()) as any).result.structuredContent.count).toBe(3);
     await vi.advanceTimersByTimeAsync(61_000);
-    const req3 = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": "req-abc",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 12,
-          method: "tools/call",
-          params: { name: "get_premiere_state", arguments: {} },
-        }),
-      }),
-      harness.env,
-    );
-    const body3 = await req3.json() as any;
-    expect(body3.result.structuredContent.count).toBe(2);
+    expect(((await (await call(12, { "Idempotency-Key": "k1" })).json()) as any).result.structuredContent.count).toBe(4);
 
-    // Call timeout after 30s (let async token verify register the 30s call timer first)
-    replyToCalls = false;
-    const timeoutPromise = worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 13,
-          method: "tools/call",
-          params: { name: "get_premiere_state", arguments: {} },
-        }),
-      }),
-      harness.env,
-    );
-    for (let step = 0; step < 35; step++) {
-      await vi.advanceTimersByTimeAsync(1_000);
-    }
-    const timedOut = await (await timeoutPromise).json() as any;
+    desktop.replyToCalls = false;
+    const pending = call(13);
+    for (let step = 0; step < 35; step++) await vi.advanceTimersByTimeAsync(1_000);
+    const timedOut = await (await pending).json() as any;
     expect(timedOut.error.code).toBe(-32000);
-    expect(timedOut.error.message).toContain("timed out");
+    expect(timedOut.error.message).toContain("30 s");
 
-    // Heartbeat timeout closes zombie socket if pongs stop (15s interval + 5s pong wait)
-    replyToPings = false;
-    for (let step = 0; step < 25; step++) {
-      await vi.advanceTimersByTimeAsync(1_000);
-    }
+    desktop.replyToPings = false;
+    for (let step = 0; step < 25; step++) await vi.advanceTimersByTimeAsync(1_000);
     expect(pair.server.closedCode).toBe(4000);
   });
 
-  it("revokes device credentials immediately and closes the live socket", async () => {
+  it("revokes the token and the device secret, and closes the live socket", async () => {
     const harness = createHarness();
-    const { claimed, pair } = await harness.pairAndConnectAgent("dev-rev", "agent-secret-rev-123456");
+    const { token, pair, deviceId, agentSecret } = await harness.enrollAgent("dev-revoke1234");
 
-    const revokeRes = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/devices/revoke", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ deviceId: "dev-rev" }),
-      }),
-      harness.env,
-    );
+    const revokeRes = await worker.fetch(new Request(`https://${HOST}/devices/revoke`, {
+      method: "POST",
+      headers: { Host: HOST, "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceId, agentSecret }),
+    }), harness.env);
     expect(revokeRes.status).toBe(200);
     expect(pair.server.closedCode).toBe(4001);
 
-    const afterRevoke = await worker.fetch(
-      new Request("https://relay.scaleonelab.test/mcp", {
-        method: "POST",
-        headers: {
-          Host: "relay.scaleonelab.test",
-          Authorization: `Bearer ${claimed.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "tools/list" }),
-      }),
-      harness.env,
-    );
-    expect(afterRevoke.status).toBe(401);
+    expect((await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", id: 99, method: "tools/list" }), harness.env)).status).toBe(401);
+    expect((await worker.fetch(agentWsRequest(deviceId, { secret: agentSecret }), harness.env)).status).toBe(401);
+    expect((await worker.fetch(agentWsRequest(deviceId, { pair: true }), harness.env)).status).toBe(409);
+  });
+
+  it("works when Cloudflare passes env as a plain object (production constructor shape)", async () => {
+    const env = { RELAY_PUBLIC_URL: `https://${HOST}` } as unknown as RelayEnv;
+    const directory = new PairingDirectoryDO({ storage: new MemoryStorage() }, env);
+    const res = await directory.fetch(new Request("https://relay.internal/enroll", {
+      method: "POST",
+      body: JSON.stringify({ deviceId: "dev-prodshape12", agentSecret: "a".repeat(48) }),
+    }));
+    expect(res.status).toBe(200);
+    expect(() => new DeviceBridgeDO({ storage: new MemoryStorage() }, env)).not.toThrow();
+  });
+
+  it("expires tokens after the configured lifetime", async () => {
+    const harness = createHarness({ TOKEN_TTL_SECONDS: "60" });
+    const { token, pair } = await harness.enrollAgent();
+    harness.answerLikeDesktop(pair.client);
+    expect((await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", id: 1, method: "ping" }), harness.env)).status).toBe(200);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await worker.fetch(mcpRequest(token, { jsonrpc: "2.0", id: 2, method: "ping" }), harness.env)).status).toBe(401);
   });
 });

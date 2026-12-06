@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Scale One Lab MCP
 
-Read `AGENTS.md` before editing. This repo is the TypeScript MCP server for Adobe Premiere Pro (`@scaleonelab/scale-one-lab-mcp`). Production path: local stdio server plus CEP file-IPC. UXP is a capability-aware preview, not a silent CEP fallback.
+Read `AGENTS.md` before editing. This repo is the TypeScript MCP server for Adobe Premiere Pro (`scaleonelabmcp`). Production path: local stdio server plus CEP file-IPC. UXP is a capability-aware preview, not a silent CEP fallback.
 
 - Use Node.js 24 for repo work; runtime floor is Node.js 20.19. Install with `npm ci`.
 - Iterate with the narrowest Vitest file; finish with `npm run check`. Coverage-sensitive changes also need `npm run test:coverage`.

@@ -8,22 +8,22 @@ import {
   VOM_RELAY_ALLOWLIST,
   constantTimeEqual,
   generateDeviceToken,
-  generatePairingCode,
   sha256Hex,
 } from "./security.js";
 
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const PONG_TIMEOUT_MS = 5_000;
 export const CALL_TIMEOUT_MS = 30_000;
+export const LIST_TIMEOUT_MS = 10_000;
 export const IDEMPOTENCY_TTL_MS = 60_000;
-const MAX_PAIR_ATTEMPTS = 5;
+/** Default Grok token lifetime: 90 days. Revoke any time with `devices revoke` or `connect --pair`. */
+export const DEFAULT_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60;
+export const DEVICE_ID_PATTERN = /^dev-[A-Za-z0-9_-]{8,64}$/;
+export const MIN_AGENT_SECRET_LENGTH = 32;
 
-interface PairingRecord {
-  deviceId: string;
+interface AgentRecord {
   agentSecretHash: string;
-  expiresAt: number;
-  failedAttempts: number;
-  consumed: boolean;
+  enrolledAt: number;
 }
 
 interface TokenRecord {
@@ -46,149 +46,110 @@ interface PendingRpcCall {
   timer: ReturnType<typeof setTimeout>;
 }
 
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+/** Cloudflare passes `env` as an object; tests may pass a getter. Accept both. */
+type EnvSource = RelayEnv | (() => RelayEnv);
+function envGetter(source: EnvSource): () => RelayEnv {
+  return typeof source === "function" ? source : () => source;
+}
+
+/**
+ * Global directory of enrolled desktop agents and the Grok tokens minted for them.
+ * Secrets and tokens are stored only as SHA-256 hashes.
+ */
 export class PairingDirectoryDO {
+  private readonly getEnv: () => RelayEnv;
+
   constructor(
     private readonly state: RelayDurableObjectState,
-    private readonly getEnv: () => RelayEnv,
-  ) {}
+    env: EnvSource,
+  ) {
+    this.getEnv = envGetter(env);
+  }
 
-  private ttlMs(key: "PAIR_TTL_SECONDS" | "TOKEN_TTL_SECONDS", fallbackSeconds: number): number {
-    const raw = this.getEnv()[key];
-    const parsed = typeof raw === "string" ? Number(raw) : fallbackSeconds;
-    if (!Number.isFinite(parsed) || parsed <= 0) return fallbackSeconds * 1000;
+  private tokenTtlMs(): number {
+    const raw = this.getEnv().TOKEN_TTL_SECONDS;
+    const parsed = typeof raw === "string" ? Number(raw) : DEFAULT_TOKEN_TTL_SECONDS;
+    if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_TOKEN_TTL_SECONDS * 1000;
     return parsed * 1000;
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const now = Date.now();
+    if (request.method !== "POST") return json({ error: "Not found" }, 404);
+    const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+    const deviceId = typeof body.deviceId === "string" ? body.deviceId.trim() : "";
 
-    if (url.pathname === "/pair/start" && request.method === "POST") {
-      const body = await request.json() as { deviceId?: string; agentSecret?: string };
-      const deviceId = typeof body.deviceId === "string" ? body.deviceId.trim() : "";
-      const agentSecret = typeof body.agentSecret === "string" ? body.agentSecret : "";
-      if (!deviceId || agentSecret.length < 16) {
-        return new Response(JSON.stringify({ error: "Invalid deviceId or agentSecret." }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-
-      const agentSecretHash = await sha256Hex(agentSecret);
-      await this.state.storage.put(`agent:${deviceId}`, { agentSecretHash });
-
-      const code = generatePairingCode();
-      const codeHash = await sha256Hex(code);
-      const expiresAt = now + this.ttlMs("PAIR_TTL_SECONDS", 600);
-      const record: PairingRecord = {
-        deviceId,
-        agentSecretHash,
-        expiresAt,
-        failedAttempts: 0,
-        consumed: false,
-      };
-      await this.state.storage.put(`pair:${codeHash}`, record);
-      return new Response(JSON.stringify({ code, expiresAt: new Date(expiresAt).toISOString(), deviceId }), {
-        status: 200,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-      });
+    if (url.pathname === "/agent-status") {
+      const stored = deviceId ? await this.state.storage.get<AgentRecord>(`agent:${deviceId}`) : undefined;
+      return json({ registered: Boolean(stored) });
     }
 
-    if (url.pathname === "/pair/claim" && request.method === "POST") {
-      const body = await request.json().catch(() => ({})) as { code?: string };
-      const code = typeof body.code === "string" ? body.code.trim() : "";
-      if (!/^\d{6}$/.test(code)) {
-        await this.recordFailedPairAttempt();
-        return new Response(JSON.stringify({ error: "Invalid pairing code format." }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        });
+    if (url.pathname === "/enroll") {
+      const agentSecret = typeof body.agentSecret === "string" ? body.agentSecret : "";
+      const enrollKey = typeof body.enrollKey === "string" ? body.enrollKey : "";
+      const requiredKey = this.getEnv().RELAY_ENROLL_KEY;
+      if (typeof requiredKey === "string" && requiredKey !== "") {
+        const [given, expected] = await Promise.all([sha256Hex(enrollKey), sha256Hex(requiredKey)]);
+        if (!constantTimeEqual(given, expected)) {
+          return json({ error: "This relay needs a team enroll key. Ask your admin, then run connect --pair --key <key>." }, 403);
+        }
       }
-
-      const codeHash = await sha256Hex(code);
-      const record = await this.state.storage.get<PairingRecord>(`pair:${codeHash}`);
-      if (!record || record.consumed || record.expiresAt <= now || record.failedAttempts >= MAX_PAIR_ATTEMPTS) {
-        await this.recordFailedPairAttempt();
-        return new Response(JSON.stringify({ error: "Pairing code is invalid, expired, or locked." }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        });
+      if (!DEVICE_ID_PATTERN.test(deviceId) || agentSecret.length < MIN_AGENT_SECRET_LENGTH) {
+        return json({ error: "Invalid deviceId or agentSecret." }, 400);
       }
-
-      record.consumed = true;
-      await this.state.storage.put(`pair:${codeHash}`, record);
+      // A device id is enrolled exactly once. Nobody can re-enroll (take over) an existing device.
+      if (await this.state.storage.get<AgentRecord>(`agent:${deviceId}`)) {
+        return json({ error: "Device is already enrolled." }, 409);
+      }
+      const agentSecretHash = await sha256Hex(agentSecret);
+      await this.state.storage.put<AgentRecord>(`agent:${deviceId}`, { agentSecretHash, enrolledAt: now });
 
       const token = generateDeviceToken();
       const tokenHash = await sha256Hex(token);
       const tokenId = tokenHash.slice(0, 12);
-      const expiresAt = now + this.ttlMs("TOKEN_TTL_SECONDS", 86_400);
-      const tokenRecord: TokenRecord = {
-        deviceId: record.deviceId,
+      const expiresAt = now + this.tokenTtlMs();
+      await this.state.storage.put<TokenRecord>(`token:${tokenHash}`, {
+        deviceId,
         tokenId,
-        agentSecretHash: record.agentSecretHash,
+        agentSecretHash,
         createdAt: now,
         expiresAt,
         revoked: false,
-      };
-      await this.state.storage.put(`token:${tokenHash}`, tokenRecord);
-      const deviceTokens = (await this.state.storage.get<string[]>(`device_tokens:${record.deviceId}`)) ?? [];
-      deviceTokens.push(tokenHash);
-      await this.state.storage.put(`device_tokens:${record.deviceId}`, deviceTokens);
-
-      const publicBase = typeof this.getEnv().RELAY_PUBLIC_URL === "string" && this.getEnv().RELAY_PUBLIC_URL
-        ? String(this.getEnv().RELAY_PUBLIC_URL).replace(/\/+$/, "")
-        : url.origin;
-
-      return new Response(
-        JSON.stringify({
-          deviceId: record.deviceId,
-          tokenId,
-          token,
-          expiresAt: new Date(expiresAt).toISOString(),
-          mcpUrl: `${publicBase}/mcp`,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } },
-      );
-    }
-
-    if (url.pathname === "/verify-token" && request.method === "POST") {
-      const body = await request.json().catch(() => ({})) as { token?: string };
-      const token = typeof body.token === "string" ? body.token : "";
-      if (!token) {
-        return new Response(JSON.stringify({ valid: false }), { status: 401 });
-      }
-      const tokenHash = await sha256Hex(token);
-      const record = await this.state.storage.get<TokenRecord>(`token:${tokenHash}`);
-      if (!record || record.revoked || record.expiresAt <= now) {
-        return new Response(JSON.stringify({ valid: false }), { status: 401 });
-      }
-      return new Response(JSON.stringify({ valid: true, deviceId: record.deviceId, tokenId: record.tokenId }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
       });
+      await this.state.storage.put(`device_tokens:${deviceId}`, [tokenHash]);
+      return json({ deviceId, tokenId, token, expiresAt: new Date(expiresAt).toISOString() });
     }
 
-    if (url.pathname === "/verify-agent" && request.method === "POST") {
-      const body = await request.json().catch(() => ({})) as { deviceId?: string; agentSecret?: string };
-      const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
+    if (url.pathname === "/verify-token") {
+      const token = typeof body.token === "string" ? body.token : "";
+      if (!token) return json({ valid: false }, 401);
+      const record = await this.state.storage.get<TokenRecord>(`token:${await sha256Hex(token)}`);
+      if (!record || record.revoked || record.expiresAt <= now) {
+        return json({ valid: false }, 401);
+      }
+      return json({ valid: true, deviceId: record.deviceId, tokenId: record.tokenId });
+    }
+
+    if (url.pathname === "/verify-agent") {
       const agentSecret = typeof body.agentSecret === "string" ? body.agentSecret : "";
-      const stored = await this.state.storage.get<{ agentSecretHash: string }>(`agent:${deviceId}`);
-      if (!stored || !agentSecret) {
-        return new Response(JSON.stringify({ valid: false }), { status: 401 });
+      const stored = deviceId ? await this.state.storage.get<AgentRecord>(`agent:${deviceId}`) : undefined;
+      if (!stored || !agentSecret) return json({ valid: false }, 401);
+      if (!constantTimeEqual(stored.agentSecretHash, await sha256Hex(agentSecret))) {
+        return json({ valid: false }, 401);
       }
-      const candidateHash = await sha256Hex(agentSecret);
-      if (!constantTimeEqual(stored.agentSecretHash, candidateHash)) {
-        return new Response(JSON.stringify({ valid: false }), { status: 401 });
-      }
-      return new Response(JSON.stringify({ valid: true, deviceId }), { status: 200 });
+      return json({ valid: true, deviceId });
     }
 
-    if (url.pathname === "/revoke" && request.method === "POST") {
-      const body = await request.json().catch(() => ({})) as { deviceId?: string };
-      const deviceId = typeof body.deviceId === "string" ? body.deviceId.trim() : "";
-      if (!deviceId) {
-        return new Response(JSON.stringify({ error: "deviceId required." }), { status: 400 });
-      }
+    if (url.pathname === "/revoke") {
+      if (!deviceId) return json({ error: "deviceId required." }, 400);
       const hashes = (await this.state.storage.get<string[]>(`device_tokens:${deviceId}`)) ?? [];
       for (const hash of hashes) {
         const record = await this.state.storage.get<TokenRecord>(`token:${hash}`);
@@ -197,43 +158,42 @@ export class PairingDirectoryDO {
           await this.state.storage.put(`token:${hash}`, record);
         }
       }
-      return new Response(JSON.stringify({ revoked: true, deviceId }), {
-        status: 200,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-      });
+      // Revoking also retires the device id, so its desktop secret stops working too.
+      await this.state.storage.put<AgentRecord>(`agent:${deviceId}`, { agentSecretHash: "revoked", enrolledAt: now });
+      return json({ revoked: true, deviceId });
     }
 
-    return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
-  }
-
-  private async recordFailedPairAttempt(): Promise<void> {
-    const entries = await this.state.storage.list<PairingRecord>({ prefix: "pair:" });
-    for (const [key, record] of entries.entries()) {
-      if (!record.consumed) {
-        record.failedAttempts += 1;
-        await this.state.storage.put(key, record);
-      }
-    }
+    return json({ error: "Not found" }, 404);
   }
 }
 
+/**
+ * One instance per desktop device. Holds that device's outbound WebSocket and
+ * forwards Grok's tools/list and tools/call to it.
+ */
 export class DeviceBridgeDO {
   private activeSocket: RelayWebSocket | null = null;
   private connectedDeviceId: string | null = null;
+  private enrolling = false;
   private pendingCalls = new Map<string, PendingRpcCall>();
   private idempotencyCache = new Map<string, CachedCallResult>();
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pongTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private readonly getEnv: () => RelayEnv;
+
   constructor(
     private readonly state: RelayDurableObjectState,
-    private readonly getEnv: () => RelayEnv,
-  ) {}
+    env: EnvSource,
+  ) {
+    this.getEnv = envGetter(env);
+  }
 
-  attachSocket(ws: RelayWebSocket, auth: { deviceId: string; agentSecret?: string }): void {
+  attachSocket(ws: RelayWebSocket, auth: { deviceId: string; enrolling?: boolean }): void {
     this.cleanupSocket(1001, "Replaced by newer connection");
     this.activeSocket = ws;
     this.connectedDeviceId = auth.deviceId;
+    this.enrolling = Boolean(auth.enrolling);
 
     this.heartbeatTimer = setInterval(() => {
       if (!this.activeSocket) return;
@@ -271,6 +231,7 @@ export class DeviceBridgeDO {
     }
     const existing = this.activeSocket;
     this.activeSocket = null;
+    this.enrolling = false;
     if (existing) {
       try {
         existing.close(code, reason);
@@ -280,7 +241,7 @@ export class DeviceBridgeDO {
     }
     for (const [reqId, pending] of this.pendingCalls.entries()) {
       clearTimeout(pending.timer);
-      pending.resolve(jsonRpcError(null, -32000, "Desktop agent disconnected before reply."));
+      pending.resolve(jsonRpcError(null, -32000, "Your editing PC disconnected before it replied."));
       this.pendingCalls.delete(reqId);
     }
   }
@@ -300,25 +261,49 @@ export class DeviceBridgeDO {
       return;
     }
     if (msg.type === "pair_init") {
-      const deviceId = typeof msg.deviceId === "string" ? msg.deviceId : this.connectedDeviceId ?? "";
-      const agentSecret = typeof msg.agentSecret === "string" ? msg.agentSecret : "";
+      if (!this.enrolling || ws !== this.activeSocket) {
+        ws.send(JSON.stringify({ type: "pair_error", error: "This connection is not in pairing mode." }));
+        return;
+      }
+      this.enrolling = false;
       const dir = this.getEnv().PAIRING_DIRECTORY.get(this.getEnv().PAIRING_DIRECTORY.idFromName("global"));
-      const pairRes = await dir.fetch("https://relay.internal/pair/start", {
+      const enrollRes = await dir.fetch("https://relay.internal/enroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deviceId, agentSecret }),
+        body: JSON.stringify({
+          deviceId: this.connectedDeviceId,
+          agentSecret: typeof msg.agentSecret === "string" ? msg.agentSecret : "",
+          enrollKey: typeof msg.enrollKey === "string" ? msg.enrollKey : "",
+        }),
       });
-      const pairData = await pairRes.json() as { code?: string; expiresAt?: string; error?: string };
-      if (!pairRes.ok) {
-        ws.send(JSON.stringify({ type: "pair_error", error: pairData.error ?? "Pairing failed." }));
+      const enrolled = await enrollRes.json() as {
+        token?: string; tokenId?: string; expiresAt?: string; deviceId?: string; error?: string;
+      };
+      if (!enrollRes.ok || !enrolled.token) {
+        ws.send(JSON.stringify({ type: "pair_error", error: enrolled.error ?? "Pairing failed." }));
+        this.cleanupSocket(4003, "Pairing failed");
         return;
       }
       ws.send(JSON.stringify({
-        type: "pairing_code",
-        deviceId,
-        code: pairData.code,
-        expiresAt: pairData.expiresAt,
+        type: "paired",
+        deviceId: enrolled.deviceId,
+        token: enrolled.token,
+        tokenId: enrolled.tokenId,
+        expiresAt: enrolled.expiresAt,
       }));
+      return;
+    }
+    if (msg.type === "tools_list") {
+      const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+      const pending = this.pendingCalls.get(requestId);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      this.pendingCalls.delete(requestId);
+      const tools = Array.isArray(msg.tools) ? msg.tools : [];
+      // The edge never advertises a tool it would refuse to forward.
+      const allowed = tools.filter((tool) =>
+        tool && typeof tool === "object" && VOM_RELAY_ALLOWLIST.has(String((tool as { name?: unknown }).name)));
+      pending.resolve(jsonRpcOk(msg.rpcId as string | number | undefined, { tools: allowed }));
       return;
     }
     if (msg.type === "rpc_response") {
@@ -336,19 +321,55 @@ export class DeviceBridgeDO {
     }
   }
 
+  private offline(rpcId: string | number | null | undefined): Response {
+    return jsonRpcError(
+      rpcId,
+      -32000,
+      "Your editing PC is offline. Open Premiere Pro and run 'scale-one-lab-mcp connect' on that PC, then try again.",
+    );
+  }
+
+  private sendAndWait(
+    rpcId: string | number | null | undefined,
+    message: Record<string, unknown>,
+    timeoutMs: number,
+    timeoutMessage: string,
+  ): Promise<Response> {
+    const requestId = crypto.randomUUID();
+    return new Promise<Response>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingCalls.delete(requestId);
+        resolve(jsonRpcError(rpcId, -32000, timeoutMessage));
+      }, timeoutMs);
+      this.pendingCalls.set(requestId, { timer, resolve });
+      this.activeSocket!.send(JSON.stringify({ ...message, rpcId: rpcId ?? null, requestId }));
+    });
+  }
+
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const now = Date.now();
 
     if (url.pathname === "/disconnect" && request.method === "POST") {
       this.cleanupSocket(4001, "Credential revoked");
-      return new Response(JSON.stringify({ disconnected: true }), { status: 200 });
+      return json({ disconnected: true });
+    }
+
+    if (url.pathname === "/list" && request.method === "POST") {
+      const payload = await request.json() as { rpcId?: string | number | null };
+      if (!this.activeSocket || this.enrolling) return this.offline(payload.rpcId);
+      return this.sendAndWait(
+        payload.rpcId,
+        { type: "list_tools" },
+        LIST_TIMEOUT_MS,
+        "Your editing PC did not answer the tool list in time.",
+      );
     }
 
     if (url.pathname === "/call" && request.method === "POST") {
       const payload = await request.json() as {
         rpcId?: string | number | null;
-        requestId: string;
+        idempotencyKey?: string;
         tool: string;
         arguments: Record<string, unknown>;
       };
@@ -357,67 +378,55 @@ export class DeviceBridgeDO {
       }
 
       for (const [key, cached] of this.idempotencyCache.entries()) {
-        if (cached.expiresAt <= now) {
-          this.idempotencyCache.delete(key);
-        }
+        if (cached.expiresAt <= now) this.idempotencyCache.delete(key);
       }
-      const cachedHit = this.idempotencyCache.get(payload.requestId);
-      if (cachedHit && cachedHit.expiresAt > now) {
+      // Only an explicit Idempotency-Key replays a stored reply. JSON-RPC ids repeat
+      // across sessions, so they must never be used as a replay key.
+      const cacheKey = payload.idempotencyKey ? `${payload.tool}:${payload.idempotencyKey}` : "";
+      const cachedHit = cacheKey ? this.idempotencyCache.get(cacheKey) : undefined;
+      if (cachedHit) {
         return new Response(cachedHit.body, {
           status: cachedHit.status,
           headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
         });
       }
 
-      if (!this.activeSocket) {
-        return jsonRpcError(payload.rpcId, -32000, "Desktop Premiere bridge is offline. Run 'scale-one-lab-mcp connect' on your computer.");
-      }
+      if (!this.activeSocket || this.enrolling) return this.offline(payload.rpcId);
 
-      return await new Promise<Response>((resolve) => {
-        const timer = setTimeout(() => {
-          this.pendingCalls.delete(payload.requestId);
-          resolve(jsonRpcError(payload.rpcId, -32000, "Relay call timed out waiting for desktop Premiere bridge."));
-        }, CALL_TIMEOUT_MS);
-
-        this.pendingCalls.set(payload.requestId, {
-          timer,
-          resolve: (rawResponse) => {
-            void rawResponse.text().then((bodyText) => {
-              this.idempotencyCache.set(payload.requestId, {
-                expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
-                status: rawResponse.status,
-                body: bodyText,
-              });
-              resolve(new Response(bodyText, {
-                status: rawResponse.status,
-                headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-              }));
-            });
-          },
+      const response = await this.sendAndWait(
+        payload.rpcId,
+        { type: "rpc_request", tool: payload.tool, arguments: payload.arguments },
+        CALL_TIMEOUT_MS,
+        "Your editing PC did not finish in 30 s. Check Premiere, then ask again.",
+      );
+      const bodyText = await response.text();
+      if (cacheKey) {
+        this.idempotencyCache.set(cacheKey, {
+          expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+          status: response.status,
+          body: bodyText,
         });
-
-        this.activeSocket!.send(JSON.stringify({
-          type: "rpc_request",
-          rpcId: payload.rpcId ?? null,
-          requestId: payload.requestId,
-          tool: payload.tool,
-          arguments: payload.arguments,
-        }));
+      }
+      return new Response(bodyText, {
+        status: response.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
 
     if (url.pathname === "/agent/ws") {
       const pairConstructor = (globalThis as { WebSocketPair?: new () => [RelayWebSocket, RelayWebSocket] }).WebSocketPair;
       if (!pairConstructor) {
-        return new Response(JSON.stringify({ error: "WebSocketPair unavailable in test runtime without upgrade." }), { status: 501 });
+        return json({ error: "WebSocketPair unavailable in test runtime without upgrade." }, 501);
       }
       const [client, server] = new pairConstructor();
-      const deviceId = url.searchParams.get("deviceId") ?? "default";
+      const deviceId = url.searchParams.get("deviceId") ?? "";
+      // The Worker sets this internal header only after it has checked the device is new.
+      const enrolling = request.headers.get("x-relay-enrolling") === "1";
       server.accept();
-      this.attachSocket(server, { deviceId });
+      this.attachSocket(server, { deviceId, enrolling });
       return new Response(null, { status: 101, webSocket: client } as ResponseInit & { webSocket: unknown });
     }
 
-    return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+    return json({ error: "Not found" }, 404);
   }
 }

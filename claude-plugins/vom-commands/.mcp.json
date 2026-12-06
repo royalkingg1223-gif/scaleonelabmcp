@@ -2,9 +2,9 @@
   "mcpServers": {
     "scale-one-lab-vom": {
       "title": "Scale One Lab VOM MCP",
-      "description": "One-shot Video Ops Manager workflows across Premiere Pro, DaVinci Resolve, and CapCut.",
+      "description": "One-shot Video Ops Manager workflows for Adobe Premiere Pro.",
       "command": "npx",
-      "args": ["-y", "@scaleonelab/scale-one-lab-mcp@1.32.0"],
+      "args": ["-y", "scaleonelabmcp@1.32.0"],
       "env": {
         "PREMIERE_MCP_TOOL_PACKS": "vom"
       }

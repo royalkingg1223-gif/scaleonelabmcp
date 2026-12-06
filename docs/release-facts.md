@@ -10,7 +10,7 @@ or listed in a marketplace.
 | --- | --- |
 | Product | Scale One Lab MCP |
 | Version | `1.32.0` |
-| npm package | `@scaleonelab/scale-one-lab-mcp` |
+| npm package | `scaleonelabmcp` |
 | MCP identity | `com.scaleonelab/premiere-pro` |
 | Repository | <https://github.com/royalkingg1223-gif/scaleonelabmcp> |
 | License | MIT |
