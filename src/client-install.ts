@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -143,13 +145,22 @@ export function parseRelaxedJsonc(raw: string): { data: Record<string, unknown>;
   return { data: parsed as Record<string, unknown>, issues };
 }
 
+/**
+ * Agent configs (~/.claude.json, ~/.codex/config.toml, opencode.json) can hold
+ * other servers' tokens. Write them owner-only (0600) and never widen an existing
+ * file's permissions. The temp file has a random name and is created exclusively,
+ * so a pre-planted file or symlink makes the write fail instead of being followed.
+ */
 function writeFileAtomicWithBackup(targetPath: string, content: string): void {
-  mkdirSync(path.dirname(targetPath), { recursive: true });
+  mkdirSync(path.dirname(targetPath), { recursive: true, mode: 0o700 });
+  const ownerOnly = 0o600;
   if (existsSync(targetPath)) {
-    copyFileSync(targetPath, `${targetPath}.bak`);
+    const backupPath = `${targetPath}.bak`;
+    copyFileSync(targetPath, backupPath);
+    chmodSync(backupPath, ownerOnly);
   }
-  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
-  writeFileSync(tmpPath, content, "utf8");
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${randomBytes(8).toString("hex")}`;
+  writeFileSync(tmpPath, content, { encoding: "utf8", mode: ownerOnly, flag: "wx" });
   renameSync(tmpPath, targetPath);
 }
 
