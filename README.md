@@ -12,7 +12,7 @@
 [![npm](https://img.shields.io/badge/npm-publication%20pending-black.svg)](#installation-through-npm)
 [![GitHub](https://img.shields.io/badge/GitHub-scaleonelabmcp-black.svg)](https://github.com/royalkingg1223-gif/scaleonelabmcp)
 
-[Install](#1-install-on-the-editing-pc) · [Grok bot](#2a-grok-bot-cloud) · [Coding agents](#2b-coding-agents-on-the-same-pc) · [Prompts](#3-prompt-it) · [Security](#security-in-one-minute) · [Full reference](#what-is-scale-one-lab-mcp) · [License](#license-and-attribution)
+[Install](#1-install-on-the-editing-pc) · [Agent plugins](#2-install-the-plugin-for-your-agent) · [Grok bot](#grok-bot-details) · [Prompts](#3-prompt-it) · [Security](#security-in-one-minute) · [Full reference](#what-is-scale-one-lab-mcp) · [License](#license-and-attribution)
 
 </div>
 
@@ -55,37 +55,33 @@ Then open Premiere Pro and **Window → Extensions → Scale One Lab MCP**. Keep
 
 Optional: install [FFmpeg](https://ffmpeg.org) for loudness and silence detection (`winget install Gyan.FFmpeg` or `brew install ffmpeg`).
 
-### 2a. Grok bot (cloud)
+### 2. Install the plugin for your agent
+
+One command per agent. Each one adds the MCP server, the 7 skills (`/vom-short` and friends) and the safety rules, then you restart the agent. Run it again any time; it updates in place.
+
+| Agent | Command | What you get |
+| --- | --- | --- |
+| **Grok bot** (cloud) | `scale-one-lab-mcp install grok --relay https://<your-team-relay>` | Pairs this PC, prints the Grok **Server URL** + **Token**, saves the bot instructions to `~/scale-one-lab-grok-instructions.txt`, stays connected |
+| **OpenCode** | `scale-one-lab-mcp install opencode` | MCP server + skills + `/vom-*` slash commands |
+| **Antigravity** (IDE and `agy` CLI) | `scale-one-lab-mcp install antigravity` | Plugin `scale-one-lab`: MCP server + skills + rules. Remove with `agy plugin uninstall scale-one-lab` |
+| Claude Code | `scale-one-lab-mcp install claude` | MCP server + skills |
+| Codex | `scale-one-lab-mcp install codex` | MCP server + skills |
+| Cursor, Windsurf, VS Code, Gemini CLI | `scale-one-lab-mcp --print-client-config claude` | A JSON entry to paste under `mcpServers` |
+
+Add `--dry-run` to see what would change first. On Windows, `scripts\setup-editor-pc.ps1 -Client opencode` (or `antigravity`, `claude`, `codex`) runs step 1 and this step together.
+
+**Antigravity without the repo:** `agy plugin install https://github.com/royalkingg1223-gif/scaleonelabmcp/tree/main/plugins/vom-commands` installs the same plugin straight from GitHub. It starts the server with `npx`, so Node.js is still needed.
+
+#### Grok bot details
 
 Grok lives in the cloud, so it reaches your PC through a small relay that your team deploys once. Your PC only dials out: no open ports, no static IP.
 
 1. **Admin, once:** deploy the relay in [`relay/`](relay/) to Cloudflare and share its URL. Steps: [docs/grok-bot.md](docs/grok-bot.md#1-admin-deploy-the-relay-once-per-team-about-10-minutes).
-2. **Editor, once:** with Premiere open, run
-
-   ```powershell
-   scale-one-lab-mcp connect --relay https://<your-team-relay>
-   ```
-
-   It prints a **Server URL** and a **Token**.
-3. **In Grok:** add a remote MCP server with that URL and the header `Authorization: Bearer <Token>`. Paste the [instruction block](docs/grok-bot.md#4-paste-this-into-the-grok-bots-instructions) into the bot's instructions.
+2. **Editor, once:** with Premiere open, run the `install grok` line above.
+3. **In Grok:** add a remote MCP server with the printed URL and the header `Authorization: Bearer <Token>`. Paste the saved instructions file into the bot's instructions.
 4. **Every day:** run `scale-one-lab-mcp connect` and keep the window open.
 
 Full guide, revoking, and limits: [docs/grok-bot.md](docs/grok-bot.md).
-
-### 2b. Coding agents on the same PC
-
-Local agents start the MCP server themselves, so there is no relay and no token. Run one line from the repo folder, then restart the agent:
-
-| Agent | Command | What it adds |
-| --- | --- | --- |
-| Claude Code | `node dist/index.js --install-client claude` | MCP server + 7 skills (`/vom-short` …) |
-| Codex | `node dist/index.js --install-client codex` | MCP server + 7 skills |
-| OpenCode | `node dist/index.js --install-client opencode` | MCP server + skills + slash commands |
-| Antigravity, Gemini CLI, Cursor, Windsurf, VS Code | `node dist/index.js --print-client-config claude` | Prints a JSON entry. Paste it under `mcpServers` in the agent's MCP config (Antigravity: `mcp_config.json`; Gemini CLI: `~/.gemini/settings.json`). |
-
-Skills for Antigravity live in [`plugins/vom-commands/`](plugins/vom-commands/); for Claude Code plugins in [`claude-plugins/`](claude-plugins/).
-
-On Windows, `scripts\setup-editor-pc.ps1 -Client claude` (or `codex`, `opencode`) does the install and this step together.
 
 ### 3. Prompt it
 

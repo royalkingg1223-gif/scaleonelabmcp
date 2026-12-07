@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { installClientBundle, parseRelaxedJsonc } from "../src/client-install.js";
+import {
+  installClientBundle,
+  isEphemeralNpxEntrypoint,
+  normalizeClientName,
+  parseRelaxedJsonc,
+  resolveServerLaunch,
+} from "../src/client-install.js";
 
 const repoRoot = process.cwd();
 const tempHomes: string[] = [];
@@ -139,6 +145,112 @@ describe("cross-client bundle installer", () => {
     expect(toml).toContain('model = "gpt-5"');
     expect(toml).toContain("[mcp_servers.scale-one-lab-mcp]");
     expect(toml).toContain('PREMIERE_MCP_TOOL_PACKS = "vom"');
+  });
+
+  it("installs the Antigravity plugin folder with MCP server, skills, rules and a duplicate warning", () => {
+    const home = makeTempHome();
+    const configRoot = path.join(home, ".gemini", "config");
+    mkdirSync(configRoot, { recursive: true });
+    writeFileSync(
+      path.join(configRoot, "mcp_config.json"),
+      JSON.stringify({ mcpServers: { "premiere-pro": { command: "premiere-pro-mcp" }, other: { command: "x" } } }),
+      "utf8",
+    );
+    const pluginDir = path.join(configRoot, "plugins", "scale-one-lab");
+
+    const dry = installClientBundle({
+      client: "antigravity",
+      repoRoot,
+      homeDir: home,
+      nodeExecutable: "/usr/bin/node",
+      serverEntrypoint: "/repo/dist/index.js",
+      platform: "linux",
+      dryRun: true,
+    });
+    expect(dry.installedSkills).toEqual(expect.arrayContaining(["vom-short", "edit-premiere-project"]));
+    expect(existsSync(pluginDir)).toBe(false);
+
+    const res = installClientBundle({
+      client: "antigravity",
+      repoRoot,
+      homeDir: home,
+      nodeExecutable: "/usr/bin/node",
+      serverEntrypoint: "/repo/dist/index.js",
+      platform: "linux",
+      packageVersion: "9.8.7",
+    });
+    expect(res.configPath).toBe(path.join(pluginDir, "mcp_config.json"));
+    expect(res.warnings).toHaveLength(1);
+    expect(res.warnings[0]).toContain("agy mcp remove premiere-pro");
+    const manifest = JSON.parse(readFileSync(path.join(pluginDir, "plugin.json"), "utf8"));
+    expect(manifest).toMatchObject({ name: "scale-one-lab", version: "9.8.7", logo: "assets/logo.svg" });
+    const mcp = JSON.parse(readFileSync(res.configPath, "utf8"));
+    expect(mcp.mcpServers.premiere).toEqual({
+      command: "/usr/bin/node",
+      args: ["/repo/dist/index.js"],
+      env: expect.objectContaining({ PREMIERE_MCP_TOOL_PACKS: "vom" }),
+    });
+    for (const file of ["skills/vom-short/SKILL.md", "skills/edit-premiere-project/SKILL.md", "rules/AGENTS.md", "assets/logo.svg"]) {
+      expect(existsSync(path.join(pluginDir, file)), file).toBe(true);
+    }
+    expect(existsSync(path.join(pluginDir, "plugin.json.bak"))).toBe(false);
+  });
+
+  it("pins npx scaleonelabmcp@<version> when run from the temporary npx cache", () => {
+    const home = makeTempHome();
+    const npxEntry = "C:\\Users\\ed\\AppData\\Local\\npm-cache\\_npx\\5df15f2a\\node_modules\\scaleonelabmcp\\dist\\index.js";
+    const win = installClientBundle({
+      client: "claude",
+      repoRoot,
+      homeDir: home,
+      nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
+      serverEntrypoint: npxEntry,
+      platform: "win32",
+      packageVersion: "1.33.0",
+    });
+    expect(win.launch).toEqual({ command: "cmd", args: ["/c", "npx", "-y", "scaleonelabmcp@1.33.0"], via: "npx" });
+    const cfg = JSON.parse(readFileSync(path.join(home, ".claude.json"), "utf8"));
+    expect(cfg.mcpServers["scale-one-lab-mcp"].command).toBe("cmd");
+
+    expect(resolveServerLaunch("/usr/bin/node", "/home/ed/.npm/_npx/ab12/node_modules/scaleonelabmcp/dist/index.js", "darwin", "1.33.0"))
+      .toEqual({ command: "npx", args: ["-y", "scaleonelabmcp@1.33.0"], via: "npx" });
+    expect(() => resolveServerLaunch("/usr/bin/node", "/home/ed/.npm/_npx/ab12/dist/index.js", "darwin", "latest; rm -rf"))
+      .toThrow("npm install -g scaleonelabmcp");
+    expect(isEphemeralNpxEntrypoint("/usr/lib/node_modules/scaleonelabmcp/dist/index.js")).toBe(false);
+  });
+
+  it("writes OpenCode 2 mcp.servers entries without the legacy enabled key", () => {
+    const home = makeTempHome();
+    const openCodeDir = path.join(home, ".config", "opencode");
+    mkdirSync(openCodeDir, { recursive: true });
+    writeFileSync(
+      path.join(openCodeDir, "opencode.json"),
+      JSON.stringify({ mcp: { servers: { other: { type: "local", command: ["x"] } } } }),
+      "utf8",
+    );
+    installClientBundle({
+      client: "opencode",
+      repoRoot,
+      homeDir: home,
+      nodeExecutable: "/usr/bin/node",
+      serverEntrypoint: "/repo/dist/index.js",
+      platform: "linux",
+    });
+    const cfg = JSON.parse(readFileSync(path.join(openCodeDir, "opencode.json"), "utf8"));
+    expect(cfg.mcp.servers.other).toEqual({ type: "local", command: ["x"] });
+    expect(cfg.mcp.servers["scale-one-lab-mcp"]).toEqual({
+      type: "local",
+      command: ["/usr/bin/node", "/repo/dist/index.js"],
+      environment: expect.objectContaining({ PREMIERE_MCP_TOOL_PACKS: "vom" }),
+    });
+    expect(cfg.mcp["scale-one-lab-mcp"]).toBeUndefined();
+  });
+
+  it("accepts the agy alias and rejects unknown clients", () => {
+    expect(normalizeClientName("agy")).toBe("antigravity");
+    expect(normalizeClientName("OpenCode")).toBe("opencode");
+    expect(normalizeClientName("grok")).toBeUndefined();
+    expect(normalizeClientName(undefined)).toBeUndefined();
   });
 
   it("rejects non-absolute or template-interpolated paths", () => {

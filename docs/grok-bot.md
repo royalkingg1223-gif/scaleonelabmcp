@@ -41,10 +41,10 @@ Check it: open `https://<your-relay>/health` in a browser. It should say `"ok": 
 Finish the [main install](../README.md#1-install-on-the-editing-pc) first. Then, with Premiere open:
 
 ```powershell
-scale-one-lab-mcp connect --relay https://<your-relay> --key <team-key>
+scale-one-lab-mcp install grok --relay https://<your-relay> --key <team-key>
 ```
 
-Leave out `--key` if your admin didn't set one. It prints:
+Leave out `--key` if your admin didn't set one. It pairs the PC, saves the bot instructions to `~/scale-one-lab-grok-instructions.txt` (the same text as section 4), and prints:
 
 ```text
 Paired. Add this MCP server to your Grok bot ...

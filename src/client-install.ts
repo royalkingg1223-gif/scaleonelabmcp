@@ -14,8 +14,23 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-export const INSTALLABLE_CLIENTS = ["opencode", "claude", "codex"] as const;
+export const INSTALLABLE_CLIENTS = ["opencode", "claude", "codex", "antigravity"] as const;
 export type InstallableClient = typeof INSTALLABLE_CLIENTS[number];
+
+/** Short names people type for a client (`agy` is the Antigravity CLI). */
+export const CLIENT_ALIASES: Readonly<Record<string, InstallableClient>> = { agy: "antigravity" };
+
+export function normalizeClientName(value: string | undefined): InstallableClient | undefined {
+  if (!value) return undefined;
+  const lower = value.toLowerCase();
+  if ((INSTALLABLE_CLIENTS as readonly string[]).includes(lower)) return lower as InstallableClient;
+  return CLIENT_ALIASES[lower];
+}
+
+export const NPM_PACKAGE_NAME = "scaleonelabmcp";
+/** Antigravity plugin and server names. Tools load as mcp_<plugin>_<server>_<tool>, capped at 64 characters. */
+export const ANTIGRAVITY_PLUGIN_NAME = "scale-one-lab";
+export const ANTIGRAVITY_SERVER_NAME = "premiere";
 
 export const CLIENT_TOOL_PACKS = ["vom", "essential", "full"] as const;
 export type ClientToolPack = typeof CLIENT_TOOL_PACKS[number];
@@ -30,6 +45,15 @@ export interface ClientInstallOptions {
   toolPack?: ClientToolPack;
   premiereTempDir?: string;
   dryRun?: boolean;
+  /** Package version, used to pin `npx scaleonelabmcp@<version>` when running from a temporary npx copy. */
+  packageVersion?: string;
+}
+
+export interface ServerLaunch {
+  command: string;
+  args: string[];
+  /** local: this installed copy's node + entrypoint. npx: a pinned npm version (the npx cache is temporary). */
+  via: "local" | "npx";
 }
 
 export interface ClientInstallResult {
@@ -44,6 +68,8 @@ export interface ClientInstallResult {
   installedSkills: string[];
   installedCommands: string[];
   repairedConfigIssues: string[];
+  warnings: string[];
+  launch: ServerLaunch;
   nextSteps: string[];
 }
 
@@ -60,6 +86,49 @@ function assertSafeLocalPaths(
       );
     }
   }
+}
+
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+/** npx unpacks packages into a cache folder named _npx that npm may clear at any time. */
+export function isEphemeralNpxEntrypoint(serverEntrypoint: string): boolean {
+  return /[\\/]_npx[\\/]/.test(serverEntrypoint);
+}
+
+function readPackageVersion(repoRoot: string): string | undefined {
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")) as { version?: unknown };
+    return typeof pkg.version === "string" ? pkg.version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Decide how an agent should start the server. A global install or a git checkout
+ * runs this copy directly. A temporary npx copy would vanish, so the agent gets a
+ * pinned `npx -y scaleonelabmcp@<version>` instead. Windows runs npx through
+ * `cmd /c` because npx is a .cmd shim that several agents cannot spawn directly.
+ */
+export function resolveServerLaunch(
+  nodeExecutable: string,
+  serverEntrypoint: string,
+  platform: NodeJS.Platform,
+  packageVersion: string | undefined,
+): ServerLaunch {
+  if (isEphemeralNpxEntrypoint(serverEntrypoint)) {
+    if (!packageVersion || !SEMVER_PATTERN.test(packageVersion)) {
+      throw new Error(
+        `Running from a temporary npx copy with an unknown version. Install once with 'npm install -g ${NPM_PACKAGE_NAME}', then rerun.`,
+      );
+    }
+    const spec = `${NPM_PACKAGE_NAME}@${packageVersion}`;
+    return platform === "win32"
+      ? { command: "cmd", args: ["/c", "npx", "-y", spec], via: "npx" }
+      : { command: "npx", args: ["-y", spec], via: "npx" };
+  }
+  assertSafeLocalPaths(nodeExecutable, serverEntrypoint, platform);
+  return { command: nodeExecutable, args: [serverEntrypoint], via: "local" };
 }
 
 /**
@@ -151,10 +220,10 @@ export function parseRelaxedJsonc(raw: string): { data: Record<string, unknown>;
  * file's permissions. The temp file has a random name and is created exclusively,
  * so a pre-planted file or symlink makes the write fail instead of being followed.
  */
-function writeFileAtomicWithBackup(targetPath: string, content: string): void {
+function writeFileAtomicWithBackup(targetPath: string, content: string, backup = true): void {
   mkdirSync(path.dirname(targetPath), { recursive: true, mode: 0o700 });
   const ownerOnly = 0o600;
-  if (existsSync(targetPath)) {
+  if (backup && existsSync(targetPath)) {
     const backupPath = `${targetPath}.bak`;
     copyFileSync(targetPath, backupPath);
     chmodSync(backupPath, ownerOnly);
@@ -245,8 +314,7 @@ function resolveClientBridgeEnv(
 
 function upsertCodexToml(
   existingToml: string,
-  nodeExecutable: string,
-  serverEntrypoint: string,
+  launch: ServerLaunch,
   clientEnv: Record<string, string>,
 ): string {
   const stripped = existingToml
@@ -256,8 +324,8 @@ function upsertCodexToml(
   const envLines = Object.entries(clientEnv).map(([k, v]) => `${k} = ${JSON.stringify(v)}`);
   const block = [
     "[mcp_servers.scale-one-lab-mcp]",
-    `command = ${JSON.stringify(nodeExecutable)}`,
-    `args = ${JSON.stringify([serverEntrypoint])}`,
+    `command = ${JSON.stringify(launch.command)}`,
+    `args = ${JSON.stringify(launch.args)}`,
     "",
     "[mcp_servers.scale-one-lab-mcp.env]",
     ...envLines,
@@ -279,10 +347,16 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
   if (!CLIENT_TOOL_PACKS.includes(toolPack)) {
     throw new Error(`Unsupported tool pack '${String(toolPack)}'. Expected one of: ${CLIENT_TOOL_PACKS.join(", ")}.`);
   }
-  assertSafeLocalPaths(options.nodeExecutable, options.serverEntrypoint, platform);
+  const launch = resolveServerLaunch(
+    options.nodeExecutable,
+    options.serverEntrypoint,
+    platform,
+    options.packageVersion ?? readPackageVersion(options.repoRoot),
+  );
 
   const skillSources = collectSkillSources(options.repoRoot, options.client);
   const repairedConfigIssues: string[] = [];
+  const warnings: string[] = [];
 
   if (options.client === "opencode") {
     const configDir = path.join(homeDir, ".config", "opencode");
@@ -320,12 +394,26 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
       }
     }
 
-    existingMcp["scale-one-lab-mcp"] = {
-      type: "local",
-      command: [options.nodeExecutable, options.serverEntrypoint],
-      environment: clientEnv,
-      enabled: true,
-    };
+    // OpenCode 2 documents servers under mcp.servers (no 'enabled' key) and still
+    // reads the older flat mcp.<name> shape. Follow whichever the file already uses.
+    const v2Servers = existingMcp.servers;
+    if (v2Servers && typeof v2Servers === "object" && !Array.isArray(v2Servers)) {
+      existingMcp.servers = {
+        ...(v2Servers as Record<string, unknown>),
+        "scale-one-lab-mcp": {
+          type: "local",
+          command: [launch.command, ...launch.args],
+          environment: clientEnv,
+        },
+      };
+    } else {
+      existingMcp["scale-one-lab-mcp"] = {
+        type: "local",
+        command: [launch.command, ...launch.args],
+        environment: clientEnv,
+        enabled: true,
+      };
+    }
     configObj.mcp = existingMcp;
 
     if (!dryRun) {
@@ -358,6 +446,8 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
       installedSkills,
       installedCommands,
       repairedConfigIssues: [...new Set(repairedConfigIssues)],
+      warnings,
+      launch,
       nextSteps: [
         "Open Adobe Premiere Pro and Window > Extensions > Scale One Lab MCP.",
         "Run 'opencode mcp list' to confirm 'scale-one-lab-mcp' is connected.",
@@ -383,8 +473,8 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
       ? { ...(configObj.mcpServers as Record<string, unknown>) }
       : {};
     existingServers["scale-one-lab-mcp"] = {
-      command: options.nodeExecutable,
-      args: [options.serverEntrypoint],
+      command: launch.command,
+      args: launch.args,
       env: clientEnv,
     };
     configObj.mcpServers = existingServers;
@@ -404,6 +494,8 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
       installedSkills,
       installedCommands: [],
       repairedConfigIssues,
+      warnings,
+      launch,
       nextSteps: [
         "Open Adobe Premiere Pro and Window > Extensions > Scale One Lab MCP.",
         "Run 'claude mcp list' (or 'claude plugin marketplace add <repo>' then install 'vom-commands@scale-one-lab-mcp').",
@@ -412,12 +504,16 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
     };
   }
 
+  if (options.client === "antigravity") {
+    return installAntigravityPlugin(options, homeDir, dryRun, toolPack, clientEnv, launch, skillSources, warnings);
+  }
+
   // Codex
   const codexDir = path.join(homeDir, ".codex");
   const configPath = path.join(codexDir, "config.toml");
   const skillsDir = path.join(codexDir, "skills");
   const existingToml = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
-  const updatedToml = upsertCodexToml(existingToml, options.nodeExecutable, options.serverEntrypoint, clientEnv);
+  const updatedToml = upsertCodexToml(existingToml, launch, clientEnv);
   if (!dryRun) {
     writeFileAtomicWithBackup(configPath, updatedToml);
   }
@@ -433,10 +529,100 @@ export function installClientBundle(options: ClientInstallOptions): ClientInstal
     installedSkills,
     installedCommands: [],
     repairedConfigIssues,
+    warnings,
+    launch,
     nextSteps: [
       "Open Adobe Premiere Pro and Window > Extensions > Scale One Lab MCP.",
       "Restart Codex so it picks up ~/.codex/config.toml and ~/.codex/skills.",
       "Ask Codex: 'Run vom-short preview on the active sequence.'",
+    ],
+  };
+}
+
+function readJsonObject(filePath: string): Record<string, unknown> | undefined {
+  if (!existsSync(filePath)) return undefined;
+  try {
+    const parsed = parseRelaxedJsonc(readFileSync(filePath, "utf8")).data;
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Antigravity (IDE and agy CLI) loads a plugin folder from ~/.gemini/config/plugins/<name>/:
+ * plugin.json, mcp_config.json, skills/<name>/SKILL.md and rules/AGENTS.md. Writing that
+ * folder gives the MCP server, the VOM skills (as /vom-* commands) and the safety rules in
+ * one step, and `agy plugin uninstall scale-one-lab` removes all of it again.
+ */
+function installAntigravityPlugin(
+  options: ClientInstallOptions,
+  homeDir: string,
+  dryRun: boolean,
+  toolPack: ClientToolPack,
+  clientEnv: Record<string, string>,
+  launch: ServerLaunch,
+  skillSources: Array<{ name: string; dir: string }>,
+  warnings: string[],
+): ClientInstallResult {
+  const configRoot = path.join(homeDir, ".gemini", "config");
+  const pluginDir = path.join(configRoot, "plugins", ANTIGRAVITY_PLUGIN_NAME);
+  const sourcePlugin = path.join(options.repoRoot, "plugins", "vom-commands");
+  const manifestSource = path.join(sourcePlugin, ".antigravity-plugin", "plugin.json");
+  const manifest = readJsonObject(manifestSource);
+  if (!manifest) {
+    throw new Error(`Antigravity plugin manifest is missing from this copy (${manifestSource}).`);
+  }
+  const version = options.packageVersion ?? readPackageVersion(options.repoRoot);
+  if (version) manifest.version = version;
+  manifest.name = ANTIGRAVITY_PLUGIN_NAME;
+
+  const mcpConfigPath = path.join(pluginDir, "mcp_config.json");
+  const mcpConfig = {
+    mcpServers: {
+      [ANTIGRAVITY_SERVER_NAME]: { command: launch.command, args: launch.args, env: clientEnv },
+    },
+  };
+
+  // A server added by hand to the global config would load the same tools twice.
+  const globalMcp = readJsonObject(path.join(configRoot, "mcp_config.json"));
+  const globalServers = globalMcp?.mcpServers;
+  if (globalServers && typeof globalServers === "object" && !Array.isArray(globalServers)) {
+    for (const [name, entry] of Object.entries(globalServers as Record<string, unknown>)) {
+      if (/premiere-pro-mcp|scaleonelab|scale-one-lab/i.test(JSON.stringify(entry ?? ""))) {
+        warnings.push(
+          `~/.gemini/config/mcp_config.json also starts a Premiere server ('${name}'). Remove it so tools are not listed twice: agy mcp remove ${name}`,
+        );
+      }
+    }
+  }
+
+  if (!dryRun) {
+    mkdirSync(pluginDir, { recursive: true, mode: 0o700 });
+    writeFileAtomicWithBackup(path.join(pluginDir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, false);
+    writeFileAtomicWithBackup(mcpConfigPath, `${JSON.stringify(mcpConfig, null, 2)}\n`, false);
+  }
+  copyDirectoryFiles(path.join(sourcePlugin, "rules"), path.join(pluginDir, "rules"), dryRun);
+  copyDirectoryFiles(path.join(sourcePlugin, "assets"), path.join(pluginDir, "assets"), dryRun);
+  const installedSkills = installNamedSkills(skillSources, path.join(pluginDir, "skills"), dryRun);
+
+  return {
+    schemaVersion: "scale-one-lab-mcp.client-install.v1",
+    ok: true,
+    client: "antigravity",
+    dryRun,
+    toolPack,
+    configPath: mcpConfigPath,
+    skillsDir: path.join(pluginDir, "skills"),
+    installedSkills,
+    installedCommands: [],
+    repairedConfigIssues: [],
+    warnings,
+    launch,
+    nextSteps: [
+      "Open Adobe Premiere Pro and Window > Extensions > Scale One Lab MCP.",
+      `Restart Antigravity, or run 'agy plugin list' to confirm '${ANTIGRAVITY_PLUGIN_NAME}' is enabled.`,
+      "In agy type '/vom-short' (or ask: 'check my Premiere connection') and approve the preview before edits.",
     ],
   };
 }

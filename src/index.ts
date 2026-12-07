@@ -5,7 +5,8 @@ import { createServer, resolveToolSelection } from "./server.js";
 import { cleanupTempDir, getTempDir } from "./bridge/file-bridge.js";
 import { getTelemetry, telemetryErrorType } from "./telemetry.js";
 import { execFileSync, spawnSync } from "child_process";
-import { existsSync } from "fs";
+import { existsSync, writeFileSync } from "fs";
+import os from "os";
 import { fileURLToPath } from "url";
 import path from "path";
 import { UxpWebSocketBridge } from "./bridge/uxp-websocket-bridge.js";
@@ -29,11 +30,13 @@ import {
   CLIENT_TOOL_PACKS,
   INSTALLABLE_CLIENTS,
   installClientBundle,
+  normalizeClientName,
   type ClientToolPack,
   type InstallableClient,
 } from "./client-install.js";
 import { findStoredDevice, listPairedDevices, revokeLocalDevice, savePairedDevice } from "./remote/device-store.js";
 import { createScopedVomRunner } from "./remote/scoped-tool-runner.js";
+import { GROK_BOT_INSTRUCTIONS } from "./remote/grok-instructions.js";
 import {
   RelayAgentSession,
   newAgentSecret,
@@ -230,10 +233,13 @@ scale-one-lab-mcp — Scale One Lab MCP server for Adobe Premiere Pro (451 defau
 
 Usage:
   scale-one-lab-mcp              Start the MCP server (stdio transport)
-  scale-one-lab-mcp setup [--editor <premiere|resolve|capcut>] [--client <opencode|claude|codex>] [--pack <vom|essential|full>] [--json] [--dry-run] [--force]
+  scale-one-lab-mcp setup [--editor <premiere|resolve|capcut>] [--client <opencode|antigravity|claude|codex>] [--pack <vom|essential|full>] [--json] [--dry-run] [--force]
                                  Verify or install editor connectors, detect Premiere/Resolve/CapCut, or wire an AI client bundle
-  scale-one-lab-mcp --install-client <opencode|claude|codex> [--pack <vom|essential|full>] [--dry-run] [--json]
-                                 Install local MCP config, VOM skills, and OpenCode slash commands for a coding agent client
+  scale-one-lab-mcp install <opencode|antigravity|agy|claude|codex> [--pack <vom|essential|full>] [--dry-run] [--json]
+                                 One-step plugin install for an AI agent: MCP server + VOM skills (+ OpenCode slash commands)
+  scale-one-lab-mcp install grok --relay <https://team-relay> [--key <enrollKey>]
+                                 Pair this PC for the Grok bot, print its URL + token, save its instructions, stay connected
+  scale-one-lab-mcp --install-client <client> ...  Same as 'install <client>'
   scale-one-lab-mcp doctor [--json] [--plan-fixes] [--apply-fixes [--confirm-premiere-closed]]
                                  Check local install, detected editors, and configuration
   scale-one-lab-mcp connect [--relay <https://team-relay>] [--pair] [--key <enrollKey>] [--show-token] [--dry-run] [--json]
@@ -261,6 +267,9 @@ Usage:
   scale-one-lab-mcp --version       Show version
 
 Examples:
+  npx -y scaleonelabmcp@latest install opencode
+  npx -y scaleonelabmcp@latest install antigravity
+  npx -y scaleonelabmcp@latest install grok --relay https://your-team-relay.workers.dev
   scale-one-lab-mcp setup --dry-run --json
   scale-one-lab-mcp doctor --json
   scale-one-lab-mcp --print-client-config claude
@@ -400,8 +409,12 @@ function runInstallClientAndExit(
       if (result.commandsDir) {
         console.log(`  Commands (${result.installedCommands.length}): ${result.commandsDir}`);
       }
+      console.log(`  Server: ${result.launch.via === "npx" ? `${result.launch.command} ${result.launch.args.join(" ")}` : "this installed copy"}`);
       if (result.repairedConfigIssues.length > 0) {
         console.log(`  Repairs: ${result.repairedConfigIssues.join("; ")}`);
+      }
+      for (const warning of result.warnings) {
+        console.log(`  Warning: ${warning}`);
       }
       for (const [idx, step] of result.nextSteps.entries()) {
         console.log(`  ${idx + 1}. ${step}`);
@@ -421,11 +434,20 @@ function parseClientPackValue(value: string | undefined, fail: (msg: string) => 
 }
 
 function parseClientNameValue(value: string | undefined, fail: (msg: string) => never): InstallableClient {
-  if (value && INSTALLABLE_CLIENTS.includes(value as InstallableClient)) return value as InstallableClient;
-  return fail(`Invalid client value. Expected one of: ${INSTALLABLE_CLIENTS.join(", ")}.`);
+  const client = normalizeClientName(value);
+  if (client) return client;
+  return fail(`Invalid client value. Expected one of: ${INSTALLABLE_CLIENTS.join(", ")}, agy, or grok.`);
 }
 
-if (args[0] === "--install-client") {
+// `install grok` is the Grok "plugin": a paired relay connection plus paste-in instructions.
+// It runs the connect command below with the extra setup output turned on.
+let grokInstall = false;
+if (args[0] === "install" && args[1]?.toLowerCase() === "grok") {
+  grokInstall = true;
+  args.splice(0, 2, "connect");
+}
+
+if (args[0] === "--install-client" || args[0] === "install") {
   const wantsJson = args.includes("--json");
   const dryRun = args.includes("--dry-run");
   const failInstall = (msg: string): never => {
@@ -445,7 +467,7 @@ if (args[0] === "--install-client") {
     } else if (!token.startsWith("-") && clientArg === undefined) {
       clientArg = token;
     } else {
-      failInstall(`Unknown option for --install-client: ${token}. Run 'scale-one-lab-mcp --help' for usage.`);
+      failInstall(`Unknown option for install: ${token}. Run 'scale-one-lab-mcp --help' for usage.`);
     }
   }
   const client = parseClientNameValue(clientArg, failInstall);
@@ -878,6 +900,19 @@ if (args[0] === "connect") {
       "Show it again: scale-one-lab-mcp connect --show-token",
       "",
     ].join("\n"));
+    if (grokInstall) saveGrokInstructions();
+  };
+
+  const saveGrokInstructions = () => {
+    const instructionsPath = path.join(os.homedir(), "scale-one-lab-grok-instructions.txt");
+    try {
+      writeFileSync(instructionsPath, `${GROK_BOT_INSTRUCTIONS}\n`, { encoding: "utf8" });
+      console.log(`Grok bot instructions saved to ${instructionsPath}`);
+      console.log("Paste that file's text into the Grok bot's instructions, then ask it: \"check my Premiere connection\".");
+      console.log("");
+    } catch (error) {
+      console.error(`Could not save the Grok instructions (${error instanceof Error ? error.message : String(error)}). They are in docs/grok-bot.md.`);
+    }
   };
 
   if (showToken) {
@@ -887,6 +922,10 @@ if (args[0] === "connect") {
   }
 
   const needsPair = pairMode || !existingRecord;
+  if (grokInstall && !needsPair && !dryRun && !wantsJson) {
+    // Already paired: show the stored URL + token again before reconnecting.
+    printGrokSetup(existingRecord!.grokToken, existingRecord!.expiresAt);
+  }
   const deviceId = needsPair ? newDeviceId() : existingRecord!.deviceId;
   const agentSecret = needsPair ? newAgentSecret() : existingRecord!.agentSecret;
 

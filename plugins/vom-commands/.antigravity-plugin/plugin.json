@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "scale-one-lab",
+  "displayName": "Scale One Lab for Premiere Pro",
+  "version": "1.32.0",
+  "description": "Edit in Adobe Premiere Pro from Antigravity: VOM one-shot Shorts, captions, J-cuts, loudness and B-roll markers, always previewed before any change.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check my Premiere Pro connection and describe the active sequence",
+    "Preview a 90 second vertical Short from this sequence",
+    "Measure loudness and propose fixes to reach -14 LUFS"
+  ],
+  "author": {
+    "name": "Scale One Lab",
+    "url": "https://github.com/royalkingg1223-gif/scaleonelabmcp"
+  },
+  "homepage": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "repository": "https://github.com/royalkingg1223-gif/scaleonelabmcp",
+  "license": "MIT",
+  "keywords": ["premiere-pro", "video-editing", "mcp", "captions", "shorts"]
+}

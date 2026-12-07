@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WORKFLOW_CATALOG, WORKFLOW_PROMPTS } from "../../src/workflows/catalog.js";
 import { buildPremiereInstructions } from "../../src/workflows/agent-instructions.js";
+import { WORKFLOW_TOOL_PACKS } from "../../src/workflows/tool-packs.js";
+import { ANTIGRAVITY_PLUGIN_NAME, ANTIGRAVITY_SERVER_NAME } from "../../src/client-install.js";
+import { GROK_BOT_INSTRUCTIONS } from "../../src/remote/grok-instructions.js";
 
 const VOM_COMMANDS = [
   "vom-short",
@@ -79,6 +82,37 @@ describe("Phase 3 VOM one-shot commands & Antigravity plugin", () => {
     expect(claudeVomPlugin.name).toBe("vom-commands");
     expect(existsSync(join(root, "plugins", "vom-commands", ".mcp.json"))).toBe(true);
     expect(existsSync(join(root, "plugins", "vom-commands", "mcp_config.json"))).toBe(true);
+  });
+
+  it("ships an Antigravity manifest whose namespaced tool names fit the 64-character limit", () => {
+    const root = process.cwd();
+    const pluginRoot = join(root, "plugins", "vom-commands");
+    const manifest = JSON.parse(readFileSync(join(pluginRoot, ".antigravity-plugin", "plugin.json"), "utf8"));
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    expect(manifest.name).toBe(ANTIGRAVITY_PLUGIN_NAME);
+    expect(manifest.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(manifest.version).toBe(pkg.version);
+    expect(manifest.suggestedPrompts.length).toBeLessThanOrEqual(3);
+    expect(existsSync(join(pluginRoot, manifest.logo))).toBe(true);
+
+    const mcpConfig = JSON.parse(readFileSync(join(pluginRoot, "mcp_config.json"), "utf8"));
+    expect(Object.keys(mcpConfig.mcpServers)).toEqual([ANTIGRAVITY_SERVER_NAME]);
+    expect(mcpConfig.mcpServers[ANTIGRAVITY_SERVER_NAME].args).toContain(`scaleonelabmcp@${pkg.version}`);
+
+    const vomPack = WORKFLOW_TOOL_PACKS.find((pack) => pack.name === "vom");
+    expect(vomPack).toBeDefined();
+    const prefix = `mcp_${ANTIGRAVITY_PLUGIN_NAME}_${ANTIGRAVITY_SERVER_NAME}_`;
+    for (const tool of vomPack!.tools) {
+      expect(`${prefix}${tool}`.length, tool).toBeLessThanOrEqual(64);
+    }
+  });
+
+  it("keeps the saved Grok instructions identical to docs/grok-bot.md", () => {
+    const doc = readFileSync(join(process.cwd(), "docs", "grok-bot.md"), "utf8").replace(/\r\n/g, "\n");
+    expect(doc).toContain(`\`\`\`text\n${GROK_BOT_INSTRUCTIONS}\n\`\`\``);
+    for (const command of VOM_COMMANDS) {
+      expect(GROK_BOT_INSTRUCTIONS).toContain(`${command}:`);
+    }
   });
 
   it("keeps both edit-premiere-project skills aligned on VOM one-shot workflows", () => {

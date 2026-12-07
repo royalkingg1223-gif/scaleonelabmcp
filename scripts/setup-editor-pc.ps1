@@ -3,14 +3,14 @@
 # Run from the cloned repo folder, with Premiere Pro CLOSED:
 #   powershell -ExecutionPolicy Bypass -File scripts\setup-editor-pc.ps1
 #
-# Optional: also wire a local coding agent (claude, codex or opencode):
+# Optional: also install the plugin for a local agent (opencode, antigravity, claude or codex):
 #   powershell -ExecutionPolicy Bypass -File scripts\setup-editor-pc.ps1 -Client claude
 #
 # It installs dependencies, builds, installs the Premiere panel, and adds the
 # `scale-one-lab-mcp` command. It never asks for or stores any password.
 
 param(
-  [ValidateSet("", "claude", "codex", "opencode")]
+  [ValidateSet("", "opencode", "antigravity", "agy", "claude", "codex")]
   [string]$Client = ""
 )
 
@@ -57,7 +57,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($Client -ne "") {
   Step "Connecting $Client (MCP server + VOM skills)"
-  node dist/index.js --install-client $Client
+  node dist/index.js install $Client
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 

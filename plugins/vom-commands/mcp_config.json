@@ -1,8 +1,11 @@
 {
   "mcpServers": {
-    "scale-one-lab-vom": {
+    "premiere": {
       "command": "npx",
-      "args": ["-y", "scaleonelabmcp@1.32.0"],
+      "args": [
+        "-y",
+        "scaleonelabmcp@1.32.0"
+      ],
       "env": {
         "PREMIERE_MCP_TOOL_PACKS": "vom"
       }
