@@ -5,7 +5,7 @@ import { createServer, resolveToolSelection } from "./server.js";
 import { cleanupTempDir, getTempDir } from "./bridge/file-bridge.js";
 import { getTelemetry, telemetryErrorType } from "./telemetry.js";
 import { execFileSync, spawnSync } from "child_process";
-import { existsSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "fs";
 import os from "os";
 import { fileURLToPath } from "url";
 import path from "path";
@@ -36,7 +36,7 @@ import {
 } from "./client-install.js";
 import { findStoredDevice, listPairedDevices, revokeLocalDevice, savePairedDevice } from "./remote/device-store.js";
 import { createScopedVomRunner } from "./remote/scoped-tool-runner.js";
-import { GROK_BOT_INSTRUCTIONS } from "./remote/grok-instructions.js";
+import { GROK_BOT_INSTRUCTIONS, GROK_BOT_LOCAL_INSTRUCTIONS } from "./remote/grok-instructions.js";
 import {
   RelayAgentSession,
   newAgentSecret,
@@ -237,8 +237,12 @@ Usage:
                                  Verify or install editor connectors, detect Premiere/Resolve/CapCut, or wire an AI client bundle
   scale-one-lab-mcp install <opencode|antigravity|agy|claude|codex> [--pack <vom|essential|full>] [--dry-run] [--json]
                                  One-step plugin install for an AI agent: MCP server + VOM skills (+ OpenCode slash commands)
+  scale-one-lab-mcp install grok [--dry-run] [--json]
+                                 Grok Bot desktop app on this PC: save its instructions; it runs 'call' like Claude Code (no URL)
   scale-one-lab-mcp install grok --relay <https://team-relay> [--key <enrollKey>]
-                                 Pair this PC for the Grok bot, print its URL + token, save its instructions, stay connected
+                                 Grok on the web: pair this PC with the team relay, print URL + token, stay connected
+  scale-one-lab-mcp tools [tool_name] [--json]
+                                 List the VOM tools, or show one tool's inputs
   scale-one-lab-mcp --install-client <client> ...  Same as 'install <client>'
   scale-one-lab-mcp doctor [--json] [--plan-fixes] [--apply-fixes [--confirm-premiere-closed]]
                                  Check local install, detected editors, and configuration
@@ -246,7 +250,7 @@ Usage:
                                  Link this PC to your team relay so Grok can edit Premiere (prints the Grok URL + token on first run)
   scale-one-lab-mcp devices <list|revoke <deviceId>> [--json]
                                  List or revoke paired relay devices cleanly
-  scale-one-lab-mcp call <tool> [--editor <premiere|resolve|capcut>] [--json <argsJson>]
+  scale-one-lab-mcp call <tool> [--editor <premiere|resolve|capcut>] [--json <argsJson> | --json - | --json-file <path>]
                                  Run a single VOM-allowlisted tool directly and print receipt JSON
   scale-one-lab-mcp --install-cep   Install the CEP plugin into Premiere Pro
   scale-one-lab-mcp --uninstall-cep Remove this CEP plugin from Premiere Pro
@@ -439,12 +443,51 @@ function parseClientNameValue(value: string | undefined, fail: (msg: string) => 
   return fail(`Invalid client value. Expected one of: ${INSTALLABLE_CLIENTS.join(", ")}, agy, or grok.`);
 }
 
-// `install grok` is the Grok "plugin": a paired relay connection plus paste-in instructions.
-// It runs the connect command below with the extra setup output turned on.
+// `install grok` has two modes.
+// Local (default): the Grok Bot desktop app runs `scale-one-lab-mcp call` on this PC,
+//   like Claude Code. No relay, URL or token.
+// Relay (--relay/--pair): Grok in the cloud reaches this PC through the team relay;
+//   this runs the connect command below with the extra setup output turned on.
 let grokInstall = false;
 if (args[0] === "install" && args[1]?.toLowerCase() === "grok") {
-  grokInstall = true;
-  args.splice(0, 2, "connect");
+  const relayMode = args.some((item) => item === "--relay" || item.startsWith("--relay=") || item === "--pair");
+  if (relayMode) {
+    grokInstall = true;
+    args.splice(0, 2, "connect");
+  } else {
+    const wantsJson = args.includes("--json");
+    const dryRun = args.includes("--dry-run");
+    const extra = args.slice(2).find((item) => item !== "--json" && item !== "--dry-run");
+    if (extra) {
+      console.error(`Unknown option for install grok: ${extra}. Use --relay <url> for Grok on the web.`);
+      process.exit(1);
+    }
+    const instructionsPath = path.join(os.homedir(), "scale-one-lab-grok-instructions.txt");
+    const lookup = spawnSync(process.platform === "win32" ? "where" : "which", ["scale-one-lab-mcp"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    const commandOnPath = lookup.status === 0;
+    if (!dryRun) writeFileSync(instructionsPath, `${GROK_BOT_LOCAL_INSTRUCTIONS}\n`, { encoding: "utf8" });
+    if (wantsJson) {
+      process.stdout.write(`${JSON.stringify({ ok: true, mode: "local", dryRun, instructionsPath, commandOnPath }, null, 2)}\n`);
+      process.exit(0);
+    }
+    console.log([
+      `${dryRun ? "Dry run: would save" : "Saved"} Grok Bot instructions to ${instructionsPath}`,
+      "",
+      "Grok Bot desktop app, 3 steps (no URL or token needed):",
+      "  1. Grok Bot settings: turn on 'Let Grok Bot open files and run tasks on your computer'.",
+      "  2. Paste the text of that file into Grok Bot's instructions (or as your first message).",
+      "  3. Open Premiere > Window > Extensions > Scale One Lab MCP, then ask Grok Bot: \"check my Premiere connection\".",
+      "",
+      commandOnPath
+        ? "The scale-one-lab-mcp command is on PATH, so Grok Bot can run it."
+        : "WARNING: Grok Bot can't find the scale-one-lab-mcp command yet. In the repo folder run: npm install -g .",
+      "Using Grok on the web instead? Run: scale-one-lab-mcp install grok --relay https://<team-relay>",
+    ].join("\n"));
+    process.exit(commandOnPath ? 0 : 1);
+  }
 }
 
 if (args[0] === "--install-client" || args[0] === "install") {
@@ -684,6 +727,34 @@ if (cepActions.length === 1) {
   process.exit(0);
 }
 
+if (args[0] === "tools") {
+  const wantsJson = args.includes("--json");
+  const rest = args.slice(1).filter((item) => item !== "--json");
+  if (rest.length > 1 || rest.some((item) => item.startsWith("-"))) {
+    console.error("Usage: scale-one-lab-mcp tools [tool_name] [--json]");
+    process.exit(1);
+  }
+  const runner = createScopedVomRunner({ tempDir: process.env.PREMIERE_TEMP_DIR });
+  const tools = runner.listTools();
+  const firstSentence = (text: string) => (text.split(/(?<=\.)\s/)[0] ?? text).trim();
+  if (rest[0]) {
+    const tool = tools.find((item) => item.name === rest[0]);
+    if (!tool) {
+      console.error(`Unknown or blocked tool '${rest[0]}'. Run 'scale-one-lab-mcp tools' for the list.`);
+      process.exit(1);
+    }
+    process.stdout.write(`${JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }, null, 2)}\n`);
+    process.exit(0);
+  }
+  if (wantsJson) {
+    process.stdout.write(`${JSON.stringify(tools.map((tool) => ({ name: tool.name, description: firstSentence(tool.description) })), null, 2)}\n`);
+  } else {
+    console.log(tools.map((tool) => `${tool.name}  ${firstSentence(tool.description)}`).join("\n"));
+    console.log("\nInputs for one tool: scale-one-lab-mcp tools <tool_name>");
+  }
+  process.exit(0);
+}
+
 if (args[0] === "call") {
   const toolName = args[1] && !args[1].startsWith("-") ? args[1] : "";
   if (!toolName) {
@@ -700,8 +771,28 @@ if (args[0] === "call") {
         console.error("--json requires a JSON object argument string.");
         process.exit(1);
       }
-      rawArgsJson = nextVal;
+      rawArgsJson = nextVal === "-" ? readFileSync(0, "utf8") : nextVal;
       i++;
+    } else if (token === "--json-file" || token.startsWith("--json-file=")) {
+      // Agents on Windows run commands through PowerShell, which mangles inline JSON
+      // quotes. Reading the arguments from a file avoids shell quoting entirely.
+      const filePath = token === "--json-file" ? args[i + 1] : token.slice("--json-file=".length);
+      if (!filePath) {
+        console.error("--json-file requires the path of a .json file.");
+        process.exit(1);
+      }
+      if (token === "--json-file") i++;
+      try {
+        if (statSync(filePath).size > 1024 * 1024) {
+          console.error("--json-file is larger than 1 MB.");
+          process.exit(1);
+        }
+        // Strip a UTF-8 byte-order mark: PowerShell 5.1 writes one by default.
+        rawArgsJson = readFileSync(filePath, "utf8").replace(new RegExp(`^${String.fromCharCode(0xfeff)}`), "");
+      } catch (error) {
+        console.error(`Could not read --json-file: ${error instanceof Error ? error.message : String(error)}`);
+        process.exit(1);
+      }
     } else if (token.startsWith("--json=")) {
       rawArgsJson = token.slice("--json=".length);
     } else if (token === "--editor") {

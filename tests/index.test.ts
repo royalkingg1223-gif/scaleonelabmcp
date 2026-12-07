@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import { join } from "path";
 
 const BIN = join(process.cwd(), "dist", "index.js");
@@ -198,5 +199,53 @@ describe("CLI flags", () => {
       dryRun: true,
       toolPack: "vom",
     });
+  });
+
+  it("lets a local agent list tools and call one with arguments from a JSON file", () => {
+    const run = (args: string[]) => spawnSync(process.execPath, [BIN, ...args], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 20000,
+      windowsHide: true,
+    });
+
+    const list = run(["tools", "--json"]);
+    expect(list.status).toBe(0);
+    const names = (JSON.parse(list.stdout) as Array<{ name: string }>).map((tool) => tool.name);
+    expect(names).toContain("check_caption_safe_zone");
+    expect(names).not.toContain("execute_extendscript");
+
+    const schema = run(["tools", "check_caption_safe_zone"]);
+    expect(schema.status).toBe(0);
+    expect(JSON.parse(schema.stdout).inputSchema.required).toEqual(expect.arrayContaining(["platform", "frame", "elements"]));
+    expect(run(["tools", "execute_extendscript"]).status).toBe(1);
+
+    const dir = mkdtempSync(join(os.tmpdir(), "sol-call-json-"));
+    try {
+      const argsFile = join(dir, "args.json");
+      // PowerShell 5.1 writes a byte-order mark; the CLI must accept it.
+      writeFileSync(argsFile, `${String.fromCharCode(0xfeff)}${JSON.stringify({
+        platform: "instagram_reels",
+        frame: { width: 1080, height: 1920 },
+        elements: [{ id: "cap1", x: 0.1, y: 0.72, width: 0.8, height: 0.08, kind: "caption" }],
+      })}`, "utf8");
+      const call = run(["call", "check_caption_safe_zone", "--json-file", argsFile]);
+      expect(call.status).toBe(0);
+      expect(JSON.parse(call.stdout)).toMatchObject({ ok: true, tool: "check_caption_safe_zone" });
+      expect(run(["call", "check_caption_safe_zone", "--json-file", join(dir, "missing.json")]).status).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("plans the local Grok Bot install without a relay", () => {
+    const plan = spawnSync(process.execPath, [BIN, "install", "grok", "--dry-run", "--json"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 10000,
+      windowsHide: true,
+    });
+    expect(plan.status).toBe(0);
+    expect(JSON.parse(plan.stdout)).toMatchObject({ ok: true, mode: "local", dryRun: true });
   });
 });

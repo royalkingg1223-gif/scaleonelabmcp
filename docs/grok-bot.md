@@ -1,6 +1,12 @@
 # Connect a Grok bot to Premiere Pro
 
-Grok runs in the cloud. Premiere runs on your editing PC. Grok can only call an
+> **Using the Grok Bot desktop app?** You don't need anything on this page. Run
+> `scale-one-lab-mcp install grok`, turn on "Let Grok Bot open files and run tasks on your
+> computer" in Grok Bot settings, and paste the saved instructions file into the bot. Grok Bot
+> then runs `scale-one-lab-mcp call` on your PC, like Claude Code. This page is for Grok on the
+> web, which can't run anything on your PC.
+
+Grok on the web runs in the cloud. Premiere runs on your editing PC. Grok can only call an
 MCP server at a **public HTTPS URL with a bearer token** ([xAI remote MCP docs](https://docs.x.ai/docs/guides/tools/remote-mcp-tools)).
 So the PC never opens a port. It dials **out** to a small relay, and Grok calls the relay.
 

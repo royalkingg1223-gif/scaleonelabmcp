@@ -33,3 +33,31 @@ ONE-SHOT COMMANDS (when the user types one of these words)
   after OK: create_caption_track or add_caption_graphics.
 - vom-loudness: analyze_loudness -> propose gain -> after OK: adjust_audio_levels -> analyze_loudness again.
 - vom-broll-markers: transcript + detect_silence -> review_broll_placements -> after OK: add_markers_batch.`;
+
+const LOCAL_HEADER = [
+  "You edit video in Adobe Premiere Pro on this PC by running the scale-one-lab-mcp command in a terminal.",
+  "",
+  "HOW TO CALL A TOOL",
+  "- List the tools: scale-one-lab-mcp tools",
+  "- See one tool's inputs: scale-one-lab-mcp tools <tool_name>",
+  "- Run a tool that needs no inputs: scale-one-lab-mcp call <tool_name>",
+  "- Run a tool with inputs: save the inputs as a JSON object in a .json file, then run",
+  "  scale-one-lab-mcp call <tool_name> --json-file <path-to-file>",
+  "  Never put JSON inline on the command line: PowerShell breaks the quotes.",
+  "- Every call prints JSON. \"ok\": true means it worked; otherwise read \"error\" and tell the user.",
+  "- Only use these commands to change Premiere. Never edit project files directly.",
+].join("\n");
+
+const RELAY_OFFLINE_LINE =
+  "- If a tool says the PC is offline, ask the user to open Premiere and run: scale-one-lab-mcp connect";
+const LOCAL_OFFLINE_LINE =
+  "- If Premiere is not reachable, ask the user to open Premiere and Window > Extensions > Scale One Lab MCP.";
+
+/**
+ * The same rules for a Grok Bot desktop app that runs commands on this PC. No relay,
+ * URL or token: the bot runs `scale-one-lab-mcp call`, which only allows the VOM tools.
+ */
+export const GROK_BOT_LOCAL_INSTRUCTIONS = [
+  LOCAL_HEADER,
+  ...GROK_BOT_INSTRUCTIONS.split("\n").slice(1),
+].join("\n").replace(RELAY_OFFLINE_LINE, LOCAL_OFFLINE_LINE);

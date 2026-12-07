@@ -5,7 +5,7 @@ import { WORKFLOW_CATALOG, WORKFLOW_PROMPTS } from "../../src/workflows/catalog.
 import { buildPremiereInstructions } from "../../src/workflows/agent-instructions.js";
 import { WORKFLOW_TOOL_PACKS } from "../../src/workflows/tool-packs.js";
 import { ANTIGRAVITY_PLUGIN_NAME, ANTIGRAVITY_SERVER_NAME } from "../../src/client-install.js";
-import { GROK_BOT_INSTRUCTIONS } from "../../src/remote/grok-instructions.js";
+import { GROK_BOT_INSTRUCTIONS, GROK_BOT_LOCAL_INSTRUCTIONS } from "../../src/remote/grok-instructions.js";
 
 const VOM_COMMANDS = [
   "vom-short",
@@ -112,6 +112,16 @@ describe("Phase 3 VOM one-shot commands & Antigravity plugin", () => {
     expect(doc).toContain(`\`\`\`text\n${GROK_BOT_INSTRUCTIONS}\n\`\`\``);
     for (const command of VOM_COMMANDS) {
       expect(GROK_BOT_INSTRUCTIONS).toContain(`${command}:`);
+    }
+  });
+
+  it("gives the local Grok Bot the same rules, driven by the CLI instead of a relay", () => {
+    expect(GROK_BOT_LOCAL_INSTRUCTIONS).toContain("scale-one-lab-mcp call <tool_name> --json-file");
+    expect(GROK_BOT_LOCAL_INSTRUCTIONS).toContain("scale-one-lab-mcp tools <tool_name>");
+    expect(GROK_BOT_LOCAL_INSTRUCTIONS).not.toContain("scale-one-lab-mcp connect");
+    expect(GROK_BOT_LOCAL_INSTRUCTIONS).not.toContain("\"premiere\" MCP tools");
+    for (const shared of ["Preview first.", "create_project_backup", "HOUSE STYLE", ...VOM_COMMANDS.map((c) => `${c}:`)]) {
+      expect(GROK_BOT_LOCAL_INSTRUCTIONS).toContain(shared);
     }
   });
 

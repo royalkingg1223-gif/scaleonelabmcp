@@ -61,7 +61,8 @@ One command per agent. Each one adds the MCP server, the 7 skills (`/vom-short` 
 
 | Agent | Command | What you get |
 | --- | --- | --- |
-| **Grok bot** (cloud) | `scale-one-lab-mcp install grok --relay https://<your-team-relay>` | Pairs this PC, prints the Grok **Server URL** + **Token**, saves the bot instructions to `~/scale-one-lab-grok-instructions.txt`, stays connected |
+| **Grok Bot** (desktop app on this PC) | `scale-one-lab-mcp install grok` | Saves the bot instructions to `~/scale-one-lab-grok-instructions.txt`. Grok Bot runs `scale-one-lab-mcp call` on the PC, like Claude Code. No URL, no token |
+| Grok on the web (grok.com) | `scale-one-lab-mcp install grok --relay https://<your-team-relay>` | Pairs this PC with the team relay, prints the **Server URL** + **Token**, stays connected |
 | **OpenCode** | `scale-one-lab-mcp install opencode` | MCP server + skills + `/vom-*` slash commands |
 | **Antigravity** (IDE and `agy` CLI) | `scale-one-lab-mcp install antigravity` | Plugin `scale-one-lab`: MCP server + skills + rules. Remove with `agy plugin uninstall scale-one-lab` |
 | Claude Code | `scale-one-lab-mcp install claude` | MCP server + skills |
@@ -74,10 +75,19 @@ Add `--dry-run` to see what would change first. On Windows, `scripts\setup-edito
 
 #### Grok bot details
 
-Grok lives in the cloud, so it reaches your PC through a small relay that your team deploys once. Your PC only dials out: no open ports, no static IP.
+**Grok Bot desktop app (simplest).** Grok Bot can run commands on your PC, so it drives Premiere through the `scale-one-lab-mcp` command, the same way Claude Code does:
+
+1. Run `scale-one-lab-mcp install grok`.
+2. In Grok Bot settings, turn on **Let Grok Bot open files and run tasks on your computer**.
+3. Paste the text of `~/scale-one-lab-grok-instructions.txt` into Grok Bot's instructions.
+4. Open Premiere and the Scale One Lab MCP panel, then ask Grok Bot: "check my Premiere connection".
+
+Grok Bot can only reach the 38 VOM editing tools this way: `call` blocks raw scripting tools. Grok Bot's auto-review and approval prompts still apply to each command.
+
+**Grok on the web (grok.com connectors).** That Grok runs in the cloud, so it reaches your PC through a small relay that your team deploys once. Your PC only dials out: no open ports, no static IP.
 
 1. **Admin, once:** deploy the relay in [`relay/`](relay/) to Cloudflare and share its URL. Steps: [docs/grok-bot.md](docs/grok-bot.md#1-admin-deploy-the-relay-once-per-team-about-10-minutes).
-2. **Editor, once:** with Premiere open, run the `install grok` line above.
+2. **Editor, once:** with Premiere open, run the `install grok --relay ...` line above.
 3. **In Grok:** add a remote MCP server with the printed URL and the header `Authorization: Bearer <Token>`. Paste the saved instructions file into the bot's instructions.
 4. **Every day:** run `scale-one-lab-mcp connect` and keep the window open.
 
